@@ -17,6 +17,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	printstation "github.com/agentic-software-engineers/print-station"
 	"github.com/agentic-software-engineers/print-station/internal/config"
 	"github.com/agentic-software-engineers/print-station/internal/fault"
 	"github.com/agentic-software-engineers/print-station/internal/fleet"
@@ -128,6 +129,7 @@ func (s *Server) Handler() http.Handler {
 		})
 	}
 	handle("GET /api/state", everyone, s.state)
+	handle("GET /licenses.txt", everyone, licenses)
 	handle("POST /api/setup", everyone, s.setup)
 	handle("POST /api/login", everyone, s.login)
 	handle("POST /api/logout", everyone, s.logout)
@@ -171,6 +173,13 @@ func guarded(next http.Handler) http.Handler {
 		h.Set("Referrer-Policy", "no-referrer")
 		next.ServeHTTP(w, r)
 	})
+}
+
+// licenses answers with the licenses of the program.
+func licenses(w http.ResponseWriter, _ *http.Request) error {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, err := io.WriteString(w, printstation.Licenses())
+	return err
 }
 
 func (s *Server) state(w http.ResponseWriter, r *http.Request) error {

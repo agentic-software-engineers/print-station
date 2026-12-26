@@ -288,6 +288,18 @@ func TestTheSettingsHoldNoPasswordAndNoToken(t *testing.T) {
 	}
 }
 
+func TestEveryoneReadsTheLicenses(t *testing.T) {
+	p := open(t, t.TempDir())
+
+	text := p.want("GET", "/licenses.txt", "", 200, "Agentic Software Engineers")
+
+	for _, work := range []string{"The Go Authors", "Eclipse Public License", "Gorilla WebSocket", "three.js", "Geist"} {
+		if !strings.Contains(text, work) {
+			t.Errorf("the licenses leave out %q", work)
+		}
+	}
+}
+
 func TestAnotherPageChangesNothing(t *testing.T) {
 	p := open(t, t.TempDir())
 	p.setUp()

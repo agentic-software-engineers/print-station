@@ -112,6 +112,7 @@
   "settings.token.once": "Kopiere das Token jetzt. Es wird nur dieses eine Mal angezeigt.",
   "settings.logout": "Dieses Gerät abmelden",
   "settings.version": "Version {version}",
+  "settings.licenses": "Lizenzen",
   "error.sign_in": "Bitte melde dich neu an.",
   "error.password_wrong": "Das Passwort stimmt nicht.",
   "error.password_short": "Das Passwort braucht mindestens 8 Zeichen.",

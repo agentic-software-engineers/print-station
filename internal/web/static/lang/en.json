@@ -112,6 +112,7 @@
   "settings.token.once": "Copy the token now. It is shown only this once.",
   "settings.logout": "Sign this device out",
   "settings.version": "Version {version}",
+  "settings.licenses": "Licenses",
   "error.sign_in": "Please sign in again.",
   "error.password_wrong": "The password is wrong.",
   "error.password_short": "The password needs at least 8 characters.",

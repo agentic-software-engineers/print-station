@@ -25,6 +25,6 @@ func New(version string) *cobra.Command {
 	}
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.SetVersionTemplate(fmt.Sprintf("print-station %s\n", version))
-	root.AddCommand(newServe(version), newService(), newUninstall())
+	root.AddCommand(newServe(version), newService(), newUninstall(), newLicenses())
 	return root
 }

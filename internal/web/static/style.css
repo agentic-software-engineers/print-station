@@ -69,6 +69,7 @@ h2 { font-size: 1.6rem; line-height: 1.2; margin: 0; text-wrap: balance; }
 h3 { font-size: 1rem; margin: 0; }
 p { margin: 0; }
 small { color: var(--soft); font-size: .85rem; font-weight: normal; }
+small a { color: inherit; }
 
 .card { display: grid; gap: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 26px; margin-bottom: 20px; }
 .line, .row { display: flex; align-items: center; gap: 12px; }

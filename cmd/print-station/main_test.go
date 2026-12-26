@@ -15,6 +15,7 @@ func TestExecute(t *testing.T) {
 	}{
 		{[]string{"--version"}, 0, "print-station dev\n", ""},
 		{nil, 0, "serve", ""},
+		{[]string{"licenses"}, 0, "three.js authors", ""},
 		{[]string{"dance"}, 1, "", "✗ unknown command"},
 		{[]string{"serve"}, 1, "", "✗ PRINT_STATION_HOME is a full path"},
 	} {
