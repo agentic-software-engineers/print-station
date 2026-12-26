@@ -10,7 +10,7 @@
 </head>
 <body>
   <header>
-    <img src="icon.svg" alt="" width="36" height="36">
+    <img src="mark.svg" alt="" width="40" height="40">
     <h1 data-text="title"></h1>
     <button id="open-settings" class="quiet" data-text="settings" hidden></button>
     <select id="language-top" data-label="settings.language"></select>
@@ -46,6 +46,8 @@
     <form id="add" class="card" hidden>
       <h2 data-text="add.title"></h2>
       <p data-text="add.text"></p>
+      <label><span data-text="add.maker"></span>
+        <select name="type" id="makers"></select></label>
       <label><span data-text="add.name"></span>
         <input name="name" required maxlength="40" autocomplete="off" data-example="add.name.example"></label>
       <label><span data-text="add.host"></span>
@@ -57,7 +59,6 @@
         <button class="main" data-text="add.go"></button>
         <button id="add-cancel" type="button" class="quiet" data-text="cancel" hidden></button>
       </div>
-      <small data-text="add.makers"></small>
     </form>
   </main>
 

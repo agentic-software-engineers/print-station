@@ -5,19 +5,130 @@ import (
 	"context"
 	"encoding/binary"
 	"io"
+	"net"
+	"sync"
 	"time"
 
 	"github.com/agentic-software-engineers/print-station/internal/printer"
 )
 
 const (
-	// cameraTimeout is how long a picture may take.
+	// cameraTimeout is how long the next picture may take.
 	cameraTimeout = 10 * time.Second
-	// pictureAge is how long a picture is shown before a new one is taken.
+	// pictureAge is how old a picture may be to be shown.
 	pictureAge = 3 * time.Second
+	// usualPatience is how long the camera goes on after the last one looked.
+	usualPatience = 15 * time.Second
 	// pictureLimit is the size no picture of the camera reaches.
 	pictureLimit = 8 << 20
 )
+
+// camera keeps one connection open while someone watches, and shares its pictures.
+type camera struct {
+	address Address
+	// patience replaces usualPatience when it is not 0.
+	patience time.Duration
+
+	mu      sync.Mutex
+	picture []byte
+	taken   time.Time
+	looked  time.Time
+	err     error
+	// stop ends the connection, and is nil while there is none.
+	stop context.CancelFunc
+	// next closes with the next picture, or when the connection ends.
+	next chan struct{}
+}
+
+// look gives the newest picture, and waits for one when there is none.
+func (c *camera) look(ctx context.Context) ([]byte, error) {
+	c.mu.Lock()
+	c.looked = time.Now()
+	if c.stop == nil {
+		// The connection serves everyone, so it does not end with the request that started it.
+		streaming, stop := context.WithCancel(context.WithoutCancel(ctx))
+		c.stop, c.next, c.err = stop, make(chan struct{}), nil
+		go c.watch(streaming, stop)
+	}
+	if time.Since(c.taken) < pictureAge {
+		defer c.mu.Unlock()
+		return c.picture, nil
+	}
+	next := c.next
+	c.mu.Unlock()
+	select {
+	case <-next:
+	case <-ctx.Done():
+		return nil, printer.ErrNoPicture
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.err != nil {
+		return nil, c.err
+	}
+	return c.picture, nil
+}
+
+// watch takes in pictures until nobody looks any more, the connection breaks or close ends it.
+func (c *camera) watch(ctx context.Context, stop context.CancelFunc) {
+	defer stop()
+	conn, err := c.address.dial(ctx, c.address.cameraPort())
+	if err != nil {
+		c.end(err)
+		return
+	}
+	defer func() { _ = conn.Close() }()
+	// Closing the connection ends a read in progress.
+	defer context.AfterFunc(ctx, func() { _ = conn.Close() })()
+	if _, err := conn.Write(signIn(c.address.AccessCode)); err != nil {
+		c.end(printer.ErrNoPicture)
+		return
+	}
+	for {
+		picture, err := readPicture(conn)
+		if err != nil {
+			c.end(err)
+			return
+		}
+		if !c.take(picture) {
+			return
+		}
+	}
+}
+
+// take shows a picture to everyone who waits, and says whether to go on.
+func (c *camera) take(picture []byte) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.picture, c.taken = picture, time.Now()
+	close(c.next)
+	c.next = make(chan struct{})
+	patience := usualPatience
+	if c.patience != 0 {
+		patience = c.patience
+	}
+	if time.Since(c.looked) > patience {
+		c.stop = nil
+		return false
+	}
+	return true
+}
+
+// end tells everyone who waits that no picture comes.
+func (c *camera) end(err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.err, c.stop = err, nil
+	close(c.next)
+}
+
+func (c *camera) close() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.stop != nil {
+		c.stop()
+	}
+}
 
 // signIn is the packet the camera expects first: a header of 16 bytes, then the user and the access code in fields of
 // 32 bytes each.
@@ -30,24 +141,11 @@ func signIn(code string) []byte {
 	return packet
 }
 
-// takePicture signs in to the camera, reads one picture and hangs up.
-func takePicture(ctx context.Context, to Address) ([]byte, error) {
-	ctx, cancel := context.WithTimeout(ctx, cameraTimeout)
-	defer cancel()
-	conn, err := to.dial(ctx, to.cameraPort())
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = conn.Close() }()
-	// The deadline ends a read the camera leaves open.
-	deadline, _ := ctx.Deadline()
-	if err := conn.SetDeadline(deadline); err != nil {
+// readPicture reads the next picture: a header of 16 bytes that starts with its size, then the picture.
+func readPicture(conn net.Conn) ([]byte, error) {
+	if err := conn.SetReadDeadline(time.Now().Add(cameraTimeout)); err != nil {
 		return nil, printer.ErrNoPicture
 	}
-	if _, err := conn.Write(signIn(to.AccessCode)); err != nil {
-		return nil, printer.ErrNoPicture
-	}
-	// A header of 16 bytes leads every picture and starts with its size.
 	header := make([]byte, 16)
 	if _, err := io.ReadFull(conn, header); err != nil {
 		return nil, printer.ErrNoPicture

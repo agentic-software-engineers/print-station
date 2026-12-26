@@ -1,15 +1,18 @@
+@font-face { font-family: Geist; src: url("font/Geist-Variable.ttf"); font-weight: 100 900; font-display: swap; }
+
+/* The colours of Agentic Software Engineers: Harbor Night, Foam and the tide from teal to blue. */
 :root {
   color-scheme: light dark;
-  --page: light-dark(#f4f3ef, #141817);
-  --card: light-dark(#ffffff, #1e2423);
-  --text: light-dark(#1d2524, #eef2f0);
-  --soft: light-dark(#5b6664, #a5b1ae);
-  --line: light-dark(#dcdfda, #37413f);
-  --accent: light-dark(#0b7a75, #4cc3b9);
-  --on-accent: light-dark(#ffffff, #0c1b1a);
+  --tide: linear-gradient(135deg, #4bdfcb, #27bbe5 60%, #3798dc);
+  --page: light-dark(#f5fafa, #0d0f0f);
+  --card: light-dark(#ffffff, #171c1e);
+  --text: light-dark(#0d0f0f, #f5fafa);
+  --soft: light-dark(#56636a, #9daeb5);
+  --line: light-dark(#d9e4e6, #2c363a);
+  --accent: light-dark(#0b6f8f, #4bdfcb);
   --error: light-dark(#a4262c, #ff9d97);
   --error-back: light-dark(#fdeeed, #3a2221);
-  font: 18px/1.5 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font: 18px/1.5 Geist, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
 }
 
 * { box-sizing: border-box; }
@@ -26,7 +29,7 @@ h3 { font-size: 1rem; margin: 0; }
 p { margin: 0; }
 small { color: var(--soft); font-size: .85rem; font-weight: normal; }
 
-.card { display: grid; gap: 18px; background: var(--card); border-radius: 22px; padding: 26px; margin-bottom: 20px; }
+.card { display: grid; gap: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 26px; margin-bottom: 20px; }
 .line, .row { display: flex; align-items: center; gap: 12px; }
 .line { justify-content: space-between; }
 
@@ -38,7 +41,8 @@ select { padding: 8px 10px; background: var(--card); }
 button { padding: 8px 18px; font-weight: 600; cursor: pointer; }
 button:hover { border-color: var(--accent); }
 button:disabled { opacity: .6; cursor: default; }
-button.main { flex: 1; min-height: 58px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-size: 1.1rem; }
+button.main:hover { filter: brightness(1.06); }
+button.main { flex: 1; min-height: 58px; background: var(--tide); border: 0; color: #0d0f0f; font-size: 1.1rem; }
 button.quiet { border-color: transparent; color: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 
@@ -56,15 +60,15 @@ figcaption { color: var(--soft); padding: 16px; text-align: center; grid-area: 1
 .finish { font-size: 1.1rem; }
 progress { appearance: none; width: 100%; height: 16px; border: 0; border-radius: 8px; overflow: hidden; background: var(--line); }
 progress::-webkit-progress-bar { background: var(--line); }
-progress::-webkit-progress-value { background: var(--accent); border-radius: 8px; }
-progress::-moz-progress-bar { background: var(--accent); border-radius: 8px; }
+progress::-webkit-progress-value { background: var(--tide); border-radius: 8px; }
+progress::-moz-progress-bar { background: var(--tide); border-radius: 8px; }
 
 summary { cursor: pointer; color: var(--soft); min-height: 32px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; margin: 8px 0 0; }
 dt { color: var(--soft); }
 dd { margin: 0; overflow-wrap: anywhere; }
 
-dialog { width: min(100% - 24px, 560px); max-height: calc(100dvh - 24px); border: 0; border-radius: 22px; padding: 26px; background: var(--card); color: var(--text); }
+dialog { width: min(100% - 24px, 560px); max-height: calc(100dvh - 24px); border: 1px solid var(--line); border-radius: 22px; padding: 26px; background: var(--card); color: var(--text); }
 dialog::backdrop { background: rgb(0 0 0 / .5); }
 dialog section { display: grid; gap: 12px; justify-items: start; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 18px; }
 dialog ul { list-style: none; margin: 0; padding: 0; width: 100%; }

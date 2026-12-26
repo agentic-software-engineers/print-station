@@ -86,44 +86,62 @@ func TestAPrinterThatIsAwayIsOffline(t *testing.T) {
 	}
 }
 
-func TestThePictureIsSharedForAMoment(t *testing.T) {
+func TestEveryoneWatchesThroughOneConnection(t *testing.T) {
 	fake := bambutest.Start(t, bambutest.Serial)
-	p := &Printer{address: addressOf(fake)}
+	c := &camera{address: addressOf(fake)}
+	defer c.close()
 
-	for range 3 {
-		picture, err := p.Picture(t.Context())
+	for range 5 {
+		picture, err := c.look(t.Context())
 		if err != nil || !bytes.Equal(picture, fake.Image) {
-			t.Fatalf("Picture = %q and %v, want the picture", picture, err)
+			t.Fatalf("look = %q and %v, want the picture", picture, err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	if got := fake.Viewers(); got != 1 {
+		t.Errorf("the camera had %d viewers, want 1", got)
+	}
+}
+
+func TestTheCameraRestsWhenNobodyWatches(t *testing.T) {
+	c := &camera{address: addressOf(bambutest.Start(t, bambutest.Serial)), patience: 50 * time.Millisecond}
+	if _, err := c.look(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	until(t, "the camera is left alone", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.stop == nil
+	})
+
+	if _, err := c.look(t.Context()); err != nil {
+		t.Errorf("the next one who looks gets %v, want a picture", err)
+	}
+	c.close()
+}
+
+func TestTheCameraSaysThatThereIsNoPicture(t *testing.T) {
+	wrongCode := addressOf(bambutest.Start(t, bambutest.Serial))
+	wrongCode.AccessCode = "00000000"
+	noPicture := bambutest.Start(t, bambutest.Serial)
+	noPicture.Image = []byte("no picture")
+	otherPrinter := bambutest.Start(t, "0300TEST0000002")
+	for name, c := range map[string]struct {
+		address Address
+		want    error
+	}{
+		"a wrong access code":           {wrongCode, printer.ErrNoPicture},
+		"something else than a picture": {addressOf(noPicture), printer.ErrNoPicture},
+		"another printer":               {addressOf(otherPrinter), printer.ErrOther},
+	} {
+		if _, err := (&camera{address: c.address}).look(t.Context()); !errors.Is(err, c.want) {
+			t.Errorf("%s: look gives %v, want %v", name, err, c.want)
 		}
 	}
-
-	if got := fake.Pictures(); got != 1 {
-		t.Errorf("the camera sent %d pictures, want 1", got)
-	}
-}
-
-func TestTheCameraNeedsTheAccessCodeAndSendsAPicture(t *testing.T) {
-	fake := bambutest.Start(t, bambutest.Serial)
-	wrong := addressOf(fake)
-	wrong.AccessCode = "00000000"
-	if _, err := takePicture(t.Context(), wrong); !errors.Is(err, printer.ErrNoPicture) {
-		t.Errorf("with a wrong code: %v, want %v", err, printer.ErrNoPicture)
-	}
-
-	other := bambutest.Start(t, bambutest.Serial)
-	other.Image = []byte("no picture")
-	if _, err := takePicture(t.Context(), addressOf(other)); !errors.Is(err, printer.ErrNoPicture) {
-		t.Errorf("with something else than a picture: %v, want %v", err, printer.ErrNoPicture)
-	}
-}
-
-func TestTheAccessCodeGoesToNoOtherDevice(t *testing.T) {
-	fake := bambutest.Start(t, "0300TEST0000002")
-
-	_, err := takePicture(t.Context(), addressOf(fake))
-
-	if !errors.Is(err, printer.ErrOther) || fake.Pictures() != 0 {
-		t.Errorf("another printer gives %v and sent %d pictures, want %v and none", err, fake.Pictures(), printer.ErrOther)
+	if otherPrinter.Viewers() != 0 {
+		t.Error("another printer got the access code")
 	}
 }
 

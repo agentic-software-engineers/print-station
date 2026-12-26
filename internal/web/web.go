@@ -155,7 +155,7 @@ func guarded(next http.Handler) http.Handler {
 func (s *Server) state(w http.ResponseWriter, r *http.Request) error {
 	c := s.store.Get()
 	return reply(w, http.StatusOK, map[string]any{
-		"ready": c.Password != "", "signedIn": signedIn(r, c), "languages": s.languages, "version": s.version,
+		"ready": c.Password != "", "signedIn": signedIn(r, c), "languages": s.languages, "makers": s.fleet.Makers(), "version": s.version,
 	})
 }
 
@@ -256,11 +256,11 @@ func (s *Server) camera(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) addPrinter(w http.ResponseWriter, r *http.Request) error {
-	var in struct{ Name, Host, AccessCode string }
+	var in struct{ Type, Name, Host, AccessCode string }
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	view, err := s.fleet.Add(r.Context(), in.Name, in.Host, in.AccessCode)
+	view, err := s.fleet.Add(r.Context(), config.Printer{Type: in.Type, Name: in.Name, Host: in.Host, AccessCode: in.AccessCode})
 	if err != nil {
 		return err
 	}

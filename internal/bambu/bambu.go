@@ -152,14 +152,12 @@ type Printer struct {
 	report report
 	at     time.Time
 
-	camera  sync.Mutex
-	picture []byte
-	taken   time.Time
+	camera camera
 }
 
 // Connect starts a connection and does not wait for the printer.
 func Connect(a Address) *Printer {
-	p := &Printer{address: a, report: report{}}
+	p := &Printer{address: a, report: report{}, camera: camera{address: a}}
 	opts := options(a).
 		SetConnectRetry(true).
 		SetConnectRetryInterval(retryPause).
@@ -201,20 +199,11 @@ func (p *Printer) Status() printer.Status {
 
 // Picture is a recent picture of the camera. Everyone who looks at the same time gets the same one.
 func (p *Printer) Picture(ctx context.Context) ([]byte, error) {
-	p.camera.Lock()
-	defer p.camera.Unlock()
-	if time.Since(p.taken) < pictureAge {
-		return p.picture, nil
-	}
-	picture, err := takePicture(ctx, p.address)
-	if err != nil {
-		return nil, err
-	}
-	p.picture, p.taken = picture, time.Now()
-	return picture, nil
+	return p.camera.look(ctx)
 }
 
 // Close ends the connection.
 func (p *Printer) Close() {
+	p.camera.close()
 	p.client.Disconnect(250)
 }

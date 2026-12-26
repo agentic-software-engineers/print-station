@@ -36,7 +36,7 @@ type Printer struct {
 
 	mu       sync.Mutex
 	requests []string
-	pictures int
+	viewers  int
 }
 
 // Start starts a printer with the given serial number in its certificate. It ends with the test.
@@ -59,11 +59,11 @@ func (p *Printer) Requests() []string {
 	return append([]string(nil), p.requests...)
 }
 
-// Pictures is how many pictures the camera sent.
-func (p *Printer) Pictures() int {
+// Viewers is how often someone signed in to the camera.
+func (p *Printer) Viewers() int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.pictures
+	return p.viewers
 }
 
 func certificate(t *testing.T, serial string) tls.Certificate {
@@ -149,7 +149,13 @@ func (p *Printer) answerCamera(conn net.Conn) {
 	header := make([]byte, 16)
 	binary.LittleEndian.PutUint32(header, uint32(len(p.Image))) //nolint:gosec // The pictures of the tests are small.
 	p.mu.Lock()
-	p.pictures++
+	p.viewers++
 	p.mu.Unlock()
-	_, _ = conn.Write(append(header, p.Image...))
+	// The pictures go on until the other side hangs up.
+	for {
+		if _, err := conn.Write(append(header, p.Image...)); err != nil {
+			return
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }

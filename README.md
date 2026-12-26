@@ -5,6 +5,10 @@
   </picture>
 </p>
 
+<p align="center">
+  <img src="internal/web/static/mark.svg" alt="print-station logo" width="170">
+</p>
+
 <h1 align="center">print-station</h1>
 
 <p align="center">

@@ -20,6 +20,7 @@ import (
 // The errors about the printers of the settings.
 var (
 	ErrNoPrinter = fault.New(fault.ErrNotExist, "printer_missing", "there is no such printer")
+	ErrMaker     = fault.New(fault.ErrInvalid, "printer_maker", "this maker of printers is unknown")
 	ErrTwice     = fault.New(fault.ErrExists, "printer_exists", "this printer is there already")
 	ErrName      = fault.New(fault.ErrInvalid, "printer_name", "a printer needs a name of at most 40 characters")
 	ErrHost      = fault.New(fault.ErrInvalid, "printer_host", "the address of a printer is an IP address or the name of a device")
@@ -35,6 +36,8 @@ var (
 
 // Maker reaches the printers of one company.
 type Maker struct {
+	// Name is what the company is called.
+	Name string
 	// Find checks how a printer is reached and gives its serial number.
 	Find func(ctx context.Context, p config.Printer) (string, error)
 	// Connect starts a connection.
@@ -44,6 +47,7 @@ type Maker struct {
 // Makers are the companies Print Station knows, by the type in the settings.
 var Makers = map[string]Maker{
 	bambu.Type: {
+		Name: "Bambu Lab",
 		Find: func(ctx context.Context, p config.Printer) (string, error) {
 			return bambu.Find(ctx, address(p))
 		},
@@ -85,6 +89,22 @@ func Open(store *config.Store, makers map[string]Maker) (*Fleet, error) {
 		f.open[p.ID] = maker.Connect(p)
 	}
 	return f, nil
+}
+
+// Choice is a company to choose from.
+type Choice struct {
+	Type string `json:"type"`
+	Name string `json:"name"`
+}
+
+// Makers lists the companies, in the order of their names.
+func (f *Fleet) Makers() []Choice {
+	choices := []Choice{}
+	for kind, maker := range f.makers {
+		choices = append(choices, Choice{Type: kind, Name: maker.Name})
+	}
+	slices.SortFunc(choices, func(a, b Choice) int { return strings.Compare(a.Name, b.Name) })
+	return choices
 }
 
 // Close ends every connection.
@@ -131,9 +151,13 @@ func (f *Fleet) Picture(ctx context.Context, id string) ([]byte, error) {
 	return open.Picture(ctx)
 }
 
-// Add checks that a printer answers, saves it and connects to it.
-func (f *Fleet) Add(ctx context.Context, name, host, code string) (View, error) {
-	p := config.Printer{Name: strings.TrimSpace(name), Type: bambu.Type, Host: strings.TrimSpace(host), AccessCode: strings.TrimSpace(code)}
+// Add checks that a printer answers, saves it and connects to it. The serial number and the ID are found on the way.
+func (f *Fleet) Add(ctx context.Context, p config.Printer) (View, error) {
+	p.Name, p.Host, p.AccessCode = strings.TrimSpace(p.Name), strings.TrimSpace(p.Host), strings.TrimSpace(p.AccessCode)
+	maker, ok := f.makers[p.Type]
+	if !ok {
+		return View{}, ErrMaker
+	}
 	if p.Name == "" || utf8.RuneCountInString(p.Name) > 40 {
 		return View{}, ErrName
 	}
@@ -143,7 +167,6 @@ func (f *Fleet) Add(ctx context.Context, name, host, code string) (View, error) 
 	if p.AccessCode == "" || len(p.AccessCode) > 32 {
 		return View{}, ErrCode
 	}
-	maker := f.makers[p.Type]
 	serial, err := maker.Find(ctx, p)
 	if err != nil {
 		return View{}, err

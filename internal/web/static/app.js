@@ -3,7 +3,7 @@
 const $ = (selector, from = document) => from.querySelector(selector);
 
 let texts = {};
-let state = { languages: [] };
+let state = { languages: [], makers: [] };
 let printers = [];
 // adding says whether the form for another printer is open.
 let adding = false;
@@ -47,6 +47,7 @@ async function speak(code) {
   for (const select of [$("#language"), $("#language-top")]) {
     select.replaceChildren(...state.languages.map(({ code: value, name }) => new Option(name, value, false, value === code)));
   }
+  $("#makers").replaceChildren(...state.makers.map(({ type, name }) => new Option(name, type)));
   $("#version").textContent = say("settings.version", { version: state.version });
   draw();
   drawList();
@@ -213,7 +214,7 @@ async function followCameras() {
   for (;;) {
     const cards = [...$("#printers").children].filter((card) => !$("figure", card).hidden);
     if (watching()) await Promise.all(cards.map(loadPicture));
-    await wait(cards.length ? 4 : 1);
+    await wait(1);
   }
 }
 

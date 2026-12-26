@@ -32,6 +32,7 @@ func (fake) Close()                                  {}
 
 // makers know one printer, whose serial number is its address.
 var makers = map[string]fleet.Maker{"bambu": {
+	Name: "Bambu Lab",
 	Find: func(_ context.Context, p config.Printer) (string, error) {
 		if p.AccessCode != accessCode {
 			return "", printer.ErrAccess
@@ -157,13 +158,15 @@ func TestPrintersAreAddedAndRemovedWithoutShowingTheirCode(t *testing.T) {
 	p := open(t, t.TempDir())
 	p.setUp()
 
-	p.want("POST", "/api/printers", `{"name":"Büro","host":"192.0.2.1","accessCode":"wrong"}`, 403, "printer_access")
-	p.want("POST", "/api/printers", `{"name":" ","host":"192.0.2.1","accessCode":"12345678"}`, 400, "printer_name")
-	p.want("POST", "/api/printers", `{"name":"Büro","host":"a b","accessCode":"12345678"}`, 400, "printer_host")
-	p.want("POST", "/api/printers", `{"name":"Mini","host":"192.0.2.1","accessCode":"12345678"}`, 201, `"id":"mini"`)
-	p.want("POST", "/api/printers", `{"name":"Again","host":"192.0.2.1","accessCode":"12345678"}`, 409, "printer_exists")
-	p.want("POST", "/api/printers", `{"name":"Mini","host":"192.0.2.2","accessCode":"12345678"}`, 201, `"id":"mini-2"`)
-	p.want("POST", "/api/printers", `{"name":"Büro 1","host":"192.0.2.3","accessCode":"12345678"}`, 201, `"id":"buero-1"`)
+	p.want("POST", "/api/printers", `{"type":"bambu","name":"Büro","host":"192.0.2.1","accessCode":"wrong"}`, 403, "printer_access")
+	p.want("GET", "/api/state", "", 200, `"makers":[{"type":"bambu","name":"Bambu Lab"}]`)
+	p.want("POST", "/api/printers", `{"type":"other","name":"Mini","host":"192.0.2.1","accessCode":"12345678"}`, 400, "printer_maker")
+	p.want("POST", "/api/printers", `{"type":"bambu","name":" ","host":"192.0.2.1","accessCode":"12345678"}`, 400, "printer_name")
+	p.want("POST", "/api/printers", `{"type":"bambu","name":"Büro","host":"a b","accessCode":"12345678"}`, 400, "printer_host")
+	p.want("POST", "/api/printers", `{"type":"bambu","name":"Mini","host":"192.0.2.1","accessCode":"12345678"}`, 201, `"id":"mini"`)
+	p.want("POST", "/api/printers", `{"type":"bambu","name":"Again","host":"192.0.2.1","accessCode":"12345678"}`, 409, "printer_exists")
+	p.want("POST", "/api/printers", `{"type":"bambu","name":"Mini","host":"192.0.2.2","accessCode":"12345678"}`, 201, `"id":"mini-2"`)
+	p.want("POST", "/api/printers", `{"type":"bambu","name":"Büro 1","host":"192.0.2.3","accessCode":"12345678"}`, 201, `"id":"buero-1"`)
 	if list := p.want("GET", "/api/printers", "", 200, `"state":"idle"`); strings.Contains(list, accessCode) {
 		t.Errorf("the list shows the access code: %s", list)
 	}
@@ -176,7 +179,7 @@ func TestPrintersAreAddedAndRemovedWithoutShowingTheirCode(t *testing.T) {
 func TestTheTokenLooksButChangesNoSettings(t *testing.T) {
 	p := open(t, t.TempDir())
 	p.setUp()
-	p.want("POST", "/api/printers", `{"name":"Mini","host":"192.0.2.1","accessCode":"12345678"}`, 201, "")
+	p.want("POST", "/api/printers", `{"type":"bambu","name":"Mini","host":"192.0.2.1","accessCode":"12345678"}`, 201, "")
 	renew := func() string {
 		var got struct{ Token string }
 		if err := json.Unmarshal([]byte(p.want("POST", "/api/token", "", 201, "ps_")), &got); err != nil {
