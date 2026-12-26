@@ -1,0 +1,510 @@
+// Package web is the web page of Print Station and the interface other programs use.
+package web
+
+import (
+	"crypto/rand"
+	"crypto/subtle"
+	"embed"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"log/slog"
+	"mime"
+	"net/http"
+	"path"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	printstation "github.com/agentic-software-engineers/print-station"
+	"github.com/agentic-software-engineers/print-station/internal/config"
+	"github.com/agentic-software-engineers/print-station/internal/fault"
+	"github.com/agentic-software-engineers/print-station/internal/fleet"
+	"github.com/agentic-software-engineers/print-station/internal/library"
+)
+
+//go:embed static
+var static embed.FS
+
+// shortest is the fewest characters a password has.
+const shortest = 8
+
+// The errors of the page and the interface.
+var (
+	errSignIn   = fault.New(fault.ErrDenied, "sign_in", "sign in first")
+	errPassword = fault.New(fault.ErrDenied, "password_wrong", "the password is wrong")
+	errCode     = fault.New(fault.ErrDenied, "setup_code", "the setup code is wrong")
+	errTries    = fault.New(fault.ErrDenied, "too_many", "too many wrong answers, wait ten minutes")
+	errShort    = fault.New(fault.ErrInvalid, "password_short", "the password needs at least 8 characters")
+	errDone     = fault.New(fault.ErrExists, "setup_done", "the setup is done already")
+	errRequest  = fault.New(fault.ErrInvalid, "request", "the request cannot be read")
+)
+
+// Language is a language the page can be shown in.
+type Language struct {
+	Code string `json:"code"`
+	Name string `json:"name"`
+}
+
+// Server answers the page and the interface.
+type Server struct {
+	store     *config.Store
+	fleet     *fleet.Fleet
+	files     *library.Library
+	version   string
+	setupCode string
+	languages []Language
+	guard     guard
+}
+
+// New is a server over the settings, the printers and the files.
+func New(store *config.Store, printers *fleet.Fleet, files *library.Library, version string) (*Server, error) {
+	languages, err := readLanguages(static)
+	if err != nil {
+		return nil, err
+	}
+	return &Server{
+		store: store, fleet: printers, files: files, version: version, setupCode: rand.Text()[:8], languages: languages,
+		guard: guard{misses: map[string]miss{}},
+	}, nil
+}
+
+// SetupCode is the code the first visitor needs to set the password, and empty once there is one.
+func (s *Server) SetupCode() string {
+	if s.store.Get().Password != "" {
+		return ""
+	}
+	return s.setupCode
+}
+
+// readLanguages lists the language files. A new file is a new language.
+func readLanguages(files fs.FS) ([]Language, error) {
+	names, err := fs.Glob(files, "static/lang/*.json")
+	if err != nil {
+		return nil, err
+	}
+	var languages []Language
+	for _, name := range names {
+		data, err := fs.ReadFile(files, name)
+		if err != nil {
+			return nil, err
+		}
+		var texts map[string]string
+		if err := json.Unmarshal(data, &texts); err != nil {
+			return nil, err
+		}
+		languages = append(languages, Language{Code: strings.TrimSuffix(path.Base(name), ".json"), Name: texts["language"]})
+	}
+	return languages, nil
+}
+
+// access is who may use a part of the interface.
+type access int
+
+const (
+	// everyone may use it, signed in or not.
+	everyone access = iota
+	// people need the password.
+	people
+	// programs need the token. People may use it as well.
+	programs
+)
+
+// Handler answers every request.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	handle := func(pattern string, who access, answer func(http.ResponseWriter, *http.Request) error) {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Cache-Control", "no-store")
+			c := s.store.Get()
+			allowed := who == everyone || signedIn(r, c) || who == programs && withToken(r, c)
+			if !allowed {
+				fail(w, r, errSignIn)
+				return
+			}
+			if err := answer(w, r); err != nil {
+				fail(w, r, err)
+			}
+		})
+	}
+	handle("GET /api/state", everyone, s.state)
+	handle("GET /licenses.txt", everyone, licenses)
+	handle("POST /api/setup", everyone, s.setup)
+	handle("POST /api/login", everyone, s.login)
+	handle("POST /api/logout", everyone, s.logout)
+	handle("GET /api/token", people, s.tokenState)
+	handle("POST /api/token", people, s.renewToken)
+	handle("DELETE /api/token", people, s.removeToken)
+	handle("POST /api/printers", people, s.addPrinter)
+	handle("DELETE /api/printers/{id}", people, s.removePrinter)
+	handle("GET /api/printers", programs, s.printers)
+	handle("GET /api/printers/{id}", programs, s.printer)
+	handle("GET /api/printers/{id}/camera", programs, s.camera)
+	handle("GET /api/printers/{id}/files", programs, s.stored)
+	handle("POST /api/printers/{id}/files", programs, s.fetch)
+	handle("DELETE /api/printers/{id}/files", programs, s.deleteStored)
+	handle("GET /api/printers/{id}/files/content", programs, s.download)
+	// Only people start or go on with a print, since someone has to look at the bed first.
+	handle("POST /api/printers/{id}/print", people, s.print)
+	handle("POST /api/printers/{id}/resume", people, s.act("resume"))
+	handle("POST /api/printers/{id}/pause", programs, s.act("pause"))
+	handle("POST /api/printers/{id}/stop", programs, s.act("stop"))
+	handle("GET /api/files", programs, s.listFiles)
+	handle("POST /api/files", programs, s.addFile)
+	handle("DELETE /api/files/{id}", programs, s.removeFile)
+	handle("GET /api/files/{id}/plates/{plate}/picture", programs, s.filePicture)
+	handle("GET /api/files/{id}/plates/{plate}/gcode", programs, s.filePaths)
+	files, err := fs.Sub(static, "static")
+	if err != nil {
+		panic(err) // The folder is part of the program.
+	}
+	mux.Handle("GET /", http.FileServerFS(files))
+	return guarded(mux)
+}
+
+// guarded tells the browser to load nothing from elsewhere and turns down changes that come from other pages.
+func guarded(next http.Handler) http.Handler {
+	next = http.NewCrossOriginProtection().Handler(next)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Referrer-Policy", "no-referrer")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// licenses answers with the licenses of the program.
+func licenses(w http.ResponseWriter, _ *http.Request) error {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	_, err := io.WriteString(w, printstation.Licenses())
+	return err
+}
+
+func (s *Server) state(w http.ResponseWriter, r *http.Request) error {
+	c := s.store.Get()
+	return reply(w, http.StatusOK, map[string]any{
+		"ready": c.Password != "", "signedIn": signedIn(r, c), "languages": s.languages, "makers": s.fleet.Makers(), "version": s.version,
+	})
+}
+
+func (s *Server) setup(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Code, Password string }
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	if s.SetupCode() == "" {
+		return errDone
+	}
+	if !s.guard.open(r) {
+		return errTries
+	}
+	code := strings.ToUpper(strings.TrimSpace(in.Code))
+	if subtle.ConstantTimeCompare([]byte(code), []byte(s.setupCode)) != 1 {
+		return errCode
+	}
+	s.guard.right(r)
+	if utf8.RuneCountInString(in.Password) < shortest {
+		return errShort
+	}
+	hash, err := hashPassword(in.Password)
+	if err != nil {
+		return err
+	}
+	err = s.store.Update(func(c *config.Config) error {
+		if c.Password != "" {
+			return errDone
+		}
+		c.Password = hash
+		c.SessionKey = make([]byte, 32)
+		_, _ = rand.Read(c.SessionKey)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	signIn(w, r, s.store.Get())
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Password string }
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	if !s.guard.open(r) {
+		return errTries
+	}
+	c := s.store.Get()
+	if !passwordFits(in.Password, c.Password) {
+		return errPassword
+	}
+	s.guard.right(r)
+	signIn(w, r, c)
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
+	signOut(w, r)
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+// tokenState says whether there is a token. The token itself is not known here.
+func (s *Server) tokenState(w http.ResponseWriter, _ *http.Request) error {
+	return reply(w, http.StatusOK, map[string]any{"exists": s.store.Get().Token != ""})
+}
+
+// removeToken ends the access of all programs.
+func (s *Server) removeToken(w http.ResponseWriter, _ *http.Request) error {
+	if err := s.store.Update(func(c *config.Config) error { c.Token = ""; return nil }); err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+// renewToken makes a new token and shows it this one time. The old one ends.
+func (s *Server) renewToken(w http.ResponseWriter, _ *http.Request) error {
+	token, hash := newToken()
+	err := s.store.Update(func(c *config.Config) error {
+		c.Token = hash
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusCreated, map[string]any{"token": token})
+}
+
+func (s *Server) printers(w http.ResponseWriter, _ *http.Request) error {
+	return reply(w, http.StatusOK, map[string]any{"printers": s.fleet.List()})
+}
+
+func (s *Server) printer(w http.ResponseWriter, r *http.Request) error {
+	view, err := s.fleet.Get(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, view)
+}
+
+func (s *Server) camera(w http.ResponseWriter, r *http.Request) error {
+	picture, err := s.fleet.Picture(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "image/jpeg")
+	_, _ = w.Write(picture) //nolint:gosec // The browser takes it as nothing but a picture: nosniff is set.
+	return nil
+}
+
+func (s *Server) addPrinter(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Type, Name, Host, AccessCode string }
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	view, err := s.fleet.Add(r.Context(), config.Printer{Type: in.Type, Name: in.Name, Host: in.Host, AccessCode: in.AccessCode})
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusCreated, view)
+}
+
+func (s *Server) removePrinter(w http.ResponseWriter, r *http.Request) error {
+	if err := s.fleet.Remove(r.PathValue("id")); err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+func (s *Server) stored(w http.ResponseWriter, r *http.Request) error {
+	files, err := s.fleet.Stored(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{"files": files})
+}
+
+// fetch copies a file from a printer into the library.
+func (s *Server) fetch(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Path string }
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	file, err := s.fleet.Fetch(r.Context(), r.PathValue("id"), in.Path, s.files)
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusCreated, file)
+}
+
+func (s *Server) deleteStored(w http.ResponseWriter, r *http.Request) error {
+	if err := s.fleet.Delete(r.Context(), r.PathValue("id"), r.URL.Query().Get("path")); err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+// download sends a file on a printer to the one who asks, without keeping it.
+func (s *Server) download(w http.ResponseWriter, r *http.Request) error {
+	from := r.URL.Query().Get("path")
+	out := &begun{Writer: w}
+	err := s.fleet.Download(r.Context(), r.PathValue("id"), from, func(size int64) {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(from)}))
+		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+	}, out)
+	if err != nil && out.yes {
+		// All that is left is to break it off, so nobody takes half a file for a whole one.
+		slog.Error("send a file of a printer", "error", err)
+		panic(http.ErrAbortHandler)
+	}
+	if err != nil {
+		w.Header().Del("Content-Disposition")
+		w.Header().Del("Content-Length")
+	}
+	return err
+}
+
+// begun knows whether something was written.
+type begun struct {
+	io.Writer
+	yes bool
+}
+
+func (b *begun) Write(p []byte) (int, error) {
+	b.yes = true
+	return b.Writer.Write(p)
+}
+
+func (s *Server) print(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		File  string
+		Plate int
+	}
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	if err := s.fleet.Print(r.Context(), r.PathValue("id"), in.File, in.Plate, s.files); err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+func (s *Server) act(action string) func(http.ResponseWriter, *http.Request) error {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		if err := s.fleet.Act(r.Context(), r.PathValue("id"), action); err != nil {
+			return err
+		}
+		return reply(w, http.StatusOK, map[string]any{})
+	}
+}
+
+func (s *Server) listFiles(w http.ResponseWriter, _ *http.Request) error {
+	files, err := s.files.List()
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{"files": files})
+}
+
+// addFile takes the file as the body of the request, and its name from the address.
+func (s *Server) addFile(w http.ResponseWriter, r *http.Request) error {
+	if r.ContentLength > library.SizeLimit {
+		return library.ErrTooLarge
+	}
+	file, err := s.files.Add(r.URL.Query().Get("name"), r.Body)
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusCreated, file)
+}
+
+func (s *Server) removeFile(w http.ResponseWriter, r *http.Request) error {
+	if err := s.files.Remove(r.PathValue("id")); err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+func (s *Server) filePicture(w http.ResponseWriter, r *http.Request) error {
+	picture, err := s.files.Picture(r.PathValue("id"), plate(r))
+	if err != nil {
+		return err
+	}
+	// A file never changes, so its picture does not either.
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	w.Header().Set("Content-Type", "image/png")
+	_, _ = w.Write(picture) //nolint:gosec // The browser takes it as nothing but a picture: nosniff is set.
+	return nil
+}
+
+func (s *Server) filePaths(w http.ResponseWriter, r *http.Request) error {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	err := s.files.Paths(r.PathValue("id"), plate(r), w)
+	if errors.Is(err, fault.ErrNotExist) {
+		return err
+	}
+	if err != nil {
+		// The answer has begun, so all that is left is to break it off.
+		slog.Error("send the paths of a file", "error", err)
+		panic(http.ErrAbortHandler)
+	}
+	return nil
+}
+
+// plate is the number of the plate in the address, or 0, which no plate has.
+func plate(r *http.Request) int {
+	number, err := strconv.Atoi(r.PathValue("plate"))
+	if err != nil {
+		return 0
+	}
+	return number
+}
+
+func read(r *http.Request, into any) error {
+	if json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(into) != nil {
+		return errRequest
+	}
+	return nil
+}
+
+func reply(w http.ResponseWriter, status int, body any) error {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(body)
+	return nil
+}
+
+// codes are the answers for the kinds of errors.
+var codes = []struct {
+	kind   error
+	status int
+}{
+	{fault.ErrInvalid, http.StatusBadRequest},
+	{fault.ErrNotExist, http.StatusNotFound},
+	{fault.ErrExists, http.StatusConflict},
+	{fault.ErrUnavailable, http.StatusServiceUnavailable},
+	{fault.ErrDenied, http.StatusForbidden},
+}
+
+// fail answers with an error: its key for the page to translate and its text for people who read the answer. An error
+// without a kind is logged and stays inside.
+func fail(w http.ResponseWriter, r *http.Request, err error) {
+	known, ok := errors.AsType[*fault.Fault](err)
+	if !ok {
+		slog.Error("answer a request", "method", r.Method, "path", r.URL.Path, "error", err)
+		_ = reply(w, http.StatusInternalServerError, map[string]string{"error": "internal", "message": "something went wrong"})
+		return
+	}
+	status := http.StatusInternalServerError
+	for _, c := range codes {
+		if errors.Is(known, c.kind) {
+			status = c.status
+		}
+	}
+	if known == errSignIn {
+		status = http.StatusUnauthorized
+	}
+	_ = reply(w, status, map[string]string{"error": known.Key, "message": known.Text})
+}

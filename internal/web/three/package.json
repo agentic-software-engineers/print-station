@@ -1,0 +1,12 @@
+{
+  "name": "print-station-three",
+  "private": true,
+  "description": "The parts of three.js the page uses, as one file: npm ci && npm run build",
+  "scripts": {
+    "build": "esbuild three.js --bundle --minify --format=esm --legal-comments=inline --outfile=../static/lib/three.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.1",
+    "three": "0.188.0"
+  }
+}

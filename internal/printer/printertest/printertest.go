@@ -1,0 +1,130 @@
+// Package printertest plays a printer of no company for the tests.
+package printertest
+
+import (
+	"context"
+	"io"
+	"strings"
+	"sync"
+
+	"github.com/agentic-software-engineers/print-station/internal/printer"
+)
+
+// Printer is a printer that does what it is told.
+type Printer struct {
+	// Kind is the model it is.
+	Kind string
+
+	mu    sync.Mutex
+	state printer.State
+	files map[string]string
+	did   []string
+	ended bool
+}
+
+// New is an idle printer with the given files on its storage, by their paths.
+func New(files map[string]string) *Printer {
+	return &Printer{state: printer.Idle, files: files}
+}
+
+// Set puts the printer into a state.
+func (p *Printer) Set(state printer.State) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.state = state
+}
+
+// Did is what the printer was told, in order.
+func (p *Printer) Did() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return strings.Join(p.did, ", ")
+}
+
+func (p *Printer) do(what string, state printer.State) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.did, p.state = append(p.did, what), state
+	return nil
+}
+
+// Status has only a state.
+func (p *Printer) Status() printer.Status {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return printer.Status{State: p.state}
+}
+
+// Picture has only the beginning of one.
+func (p *Printer) Picture(context.Context) ([]byte, error) { return []byte{0xff, 0xd8}, nil }
+
+// Model is Kind.
+func (p *Printer) Model() string { return p.Kind }
+
+// Stored lists the files.
+func (p *Printer) Stored(context.Context) ([]printer.Stored, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	stored := []printer.Stored{}
+	for path, content := range p.files {
+		stored = append(stored, printer.Stored{Path: path, Size: int64(len(content))})
+	}
+	return stored, nil
+}
+
+// Fetch copies a file from the storage.
+func (p *Printer) Fetch(_ context.Context, path string, to io.Writer) error {
+	p.mu.Lock()
+	content := p.files[path]
+	p.did = append(p.did, "fetch "+path)
+	p.mu.Unlock()
+	_, err := io.WriteString(to, content)
+	return err
+}
+
+// Send keeps a file.
+func (p *Printer) Send(_ context.Context, name string, content io.Reader) (string, error) {
+	got, err := io.ReadAll(content)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.files["/"+name] = string(got)
+	p.did = append(p.did, "send /"+name)
+	return "/" + name, err
+}
+
+// Delete forgets a file.
+func (p *Printer) Delete(_ context.Context, path string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.files, path)
+	p.did = append(p.did, "delete "+path)
+	return nil
+}
+
+// Start prints.
+func (p *Printer) Start(_ context.Context, job printer.Job) error {
+	return p.do("start "+job.Path, printer.Printing)
+}
+
+// Pause holds the print.
+func (p *Printer) Pause(context.Context) error { return p.do("pause", printer.Paused) }
+
+// Resume goes on.
+func (p *Printer) Resume(context.Context) error { return p.do("resume", printer.Printing) }
+
+// Stop ends the print.
+func (p *Printer) Stop(context.Context) error { return p.do("stop", printer.Failed) }
+
+// Close remembers that it was called.
+func (p *Printer) Close() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.ended = true
+}
+
+// Closed says whether the connection was closed.
+func (p *Printer) Closed() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.ended
+}

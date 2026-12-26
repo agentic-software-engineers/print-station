@@ -1,0 +1,238 @@
+package fleet
+
+import (
+	"cmp"
+	"context"
+	"io"
+	"path"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/agentic-software-engineers/print-station/internal/fault"
+	"github.com/agentic-software-engineers/print-station/internal/library"
+	"github.com/agentic-software-engineers/print-station/internal/printer"
+)
+
+// transferTimeout is how long copying a file to or from a printer may take.
+const transferTimeout = 15 * time.Minute
+
+// ending is the ending of sliced files.
+const ending = ".gcode.3mf"
+
+// The errors about a print.
+var (
+	ErrModel = fault.New(fault.ErrInvalid, "file_model", "the file is sliced for another model of printer")
+	ErrPlate = fault.New(fault.ErrNotExist, "file_plate", "the file has no such plate")
+	ErrDoing = fault.New(fault.ErrInvalid, "printer_action", "the printer cannot do this right now")
+)
+
+func (f *Fleet) get(id string) (printer.Printer, error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	if open, ok := f.open[id]; ok {
+		return open, nil
+	}
+	return nil, ErrNoPrinter
+}
+
+// Stored lists the files to print on the storage of a printer.
+func (f *Fleet) Stored(ctx context.Context, id string) ([]printer.Stored, error) {
+	p, err := f.get(id)
+	if err != nil {
+		return nil, err
+	}
+	stored, err := p.Stored(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for i, s := range stored {
+		stored[i].Name = library.Title(path.Base(s.Path))
+	}
+	slices.SortFunc(stored, func(a, b printer.Stored) int {
+		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.Path, b.Path))
+	})
+	return stored, nil
+}
+
+// Fetch copies a file from the storage of a printer into the library. A file that is there already is not copied again.
+func (f *Fleet) Fetch(ctx context.Context, id, from string, files *library.Library) (library.File, error) {
+	p, err := f.get(id)
+	if err != nil {
+		return library.File{}, err
+	}
+	stored, err := p.Stored(ctx)
+	if err != nil {
+		return library.File{}, err
+	}
+	held, err := files.List()
+	if err != nil {
+		return library.File{}, err
+	}
+	for _, s := range stored {
+		if s.Path != from {
+			continue
+		}
+		if s.Size > library.SizeLimit {
+			return library.File{}, library.ErrTooLarge
+		}
+		for _, file := range held {
+			if same(file, s) {
+				return file, nil
+			}
+		}
+		ctx, cancel := context.WithTimeout(ctx, transferTimeout)
+		defer cancel()
+		out, in := io.Pipe()
+		go func() { in.CloseWithError(p.Fetch(ctx, from, in)) }()
+		file, err := files.Add(path.Base(from), out)
+		// This ends a copy the library did not take to its end.
+		_ = out.Close()
+		return file, err
+	}
+	return library.File{}, printer.ErrNoStored
+}
+
+// Download copies a file from the storage of a printer to someone. The size is told before the first byte.
+func (f *Fleet) Download(ctx context.Context, id, from string, tell func(size int64), to io.Writer) error {
+	p, err := f.get(id)
+	if err != nil {
+		return err
+	}
+	stored, err := p.Stored(ctx)
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(stored, func(s printer.Stored) bool { return s.Path == from })
+	if at < 0 {
+		return printer.ErrNoStored
+	}
+	ctx, cancel := context.WithTimeout(ctx, transferTimeout)
+	defer cancel()
+	tell(stored[at].Size)
+	return p.Fetch(ctx, from, to)
+}
+
+// Delete removes a file from the storage of a printer. A printer that prints may still need its files.
+func (f *Fleet) Delete(ctx context.Context, id, name string) error {
+	p, err := f.get(id)
+	if err != nil {
+		return err
+	}
+	lock := f.starting(p)
+	if !lock.TryLock() {
+		return printer.ErrBusy
+	}
+	defer lock.Unlock()
+	if err := free(p); err != nil {
+		return err
+	}
+	return p.Delete(ctx, name)
+}
+
+// Print sends a plate of a file to a printer and starts it. Someone has to look first whether the bed is empty.
+func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *library.Library) error {
+	p, err := f.get(id)
+	if err != nil {
+		return err
+	}
+	file, err := files.Get(fileID)
+	if err != nil {
+		return err
+	}
+	if err := fits(file, plate, p.Model()); err != nil {
+		return err
+	}
+	// Only one print at a time gets past here, and it looks at the state itself.
+	lock := f.starting(p)
+	if !lock.TryLock() {
+		return printer.ErrBusy
+	}
+	defer lock.Unlock()
+	if err := free(p); err != nil {
+		return err
+	}
+	// The print goes on when the page that started it closes.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), transferTimeout)
+	defer cancel()
+	at, err := bring(ctx, p, file, files)
+	if err != nil {
+		return err
+	}
+	// Copying takes a while, and someone may have started a print at the printer.
+	if err := free(p); err != nil {
+		return err
+	}
+	return p.Start(ctx, printer.Job{Path: at, Name: file.Name, Plate: plate})
+}
+
+func fits(file library.File, number int, model string) error {
+	for _, plate := range file.Plates {
+		if plate.Number != number {
+			continue
+		}
+		if plate.Model != "" && model != "" && plate.Model != model {
+			return ErrModel
+		}
+		return nil
+	}
+	return ErrPlate
+}
+
+func free(p printer.Printer) error {
+	switch state := p.Status().State; {
+	case state == printer.Offline || state == printer.Unknown:
+		return printer.ErrUnreachable
+	case !state.Free():
+		return printer.ErrBusy
+	}
+	return nil
+}
+
+// bring gives the path of a file on the storage of a printer, and copies it there when it is missing.
+func bring(ctx context.Context, p printer.Printer, file library.File, files *library.Library) (string, error) {
+	stored, err := p.Stored(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, s := range stored {
+		if same(file, s) {
+			return s.Path, nil
+		}
+	}
+	content, err := files.Content(file.ID)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = content.Close() }()
+	name := cmp.Or(word(file.Name), file.ID)
+	// Another file with this name stays.
+	if slices.ContainsFunc(stored, func(s printer.Stored) bool { return strings.EqualFold(path.Base(s.Path), name+ending) }) {
+		name += "-" + file.ID
+	}
+	return p.Send(ctx, name+ending, content)
+}
+
+// same says whether a file of the library lies on the storage of a printer, going by its name and size.
+func same(file library.File, s printer.Stored) bool {
+	title := library.Title(path.Base(s.Path))
+	return s.Size == file.Size && (title == file.Name || word(title) != "" && strings.TrimSuffix(word(title), "-"+file.ID) == word(file.Name))
+}
+
+// Act pauses, resumes or stops the print of a printer.
+func (f *Fleet) Act(ctx context.Context, id, action string) error {
+	p, err := f.get(id)
+	if err != nil {
+		return err
+	}
+	state := p.Status().State
+	switch {
+	case action == "pause" && state == printer.Printing:
+		return p.Pause(ctx)
+	case action == "resume" && state == printer.Paused:
+		return p.Resume(ctx)
+	case action == "stop" && (state == printer.Printing || state == printer.Paused || state == printer.Preparing):
+		return p.Stop(ctx)
+	}
+	return ErrDoing
+}
