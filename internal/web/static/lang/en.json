@@ -111,7 +111,7 @@
   "error.printer_maker": "Print Station does not know this maker yet.",
   "error.printer_name": "Give the printer a name of at most 40 characters.",
   "error.printer_host": "This is not a valid IP address.",
-  "error.printer_code": "The access code is missing or too long.",
+  "error.printer_code": "This is not a valid access code. Check it for typos.",
   "error.camera_unavailable": "There is no picture right now.",
   "error.file_missing": "This file is gone.",
   "error.file_picture": "This file has no picture.",

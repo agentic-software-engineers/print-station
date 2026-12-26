@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/agentic-software-engineers/print-station/internal/bambu"
@@ -24,12 +25,14 @@ var (
 	ErrMaker     = fault.New(fault.ErrInvalid, "printer_maker", "this maker of printers is unknown")
 	ErrName      = fault.New(fault.ErrInvalid, "printer_name", "a printer needs a name of at most 40 characters")
 	ErrHost      = fault.New(fault.ErrInvalid, "printer_host", "the address of a printer is an IP address or the name of a device")
-	ErrCode      = fault.New(fault.ErrInvalid, "printer_code", "the access code is missing or too long")
+	ErrCode      = fault.New(fault.ErrInvalid, "printer_code", "the access code is missing, too long or has characters no code has")
 )
 
 var (
 	hostName = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
-	other    = regexp.MustCompile(`[^a-z0-9]+`)
+	// accessCode has no spaces and no line breaks, which would end a command to the printer.
+	accessCode = regexp.MustCompile(`^[!-~]{1,32}$`)
+	other      = regexp.MustCompile(`[^a-z0-9]+`)
 	// spelled writes the German letters the way addresses do.
 	spelled = strings.NewReplacer("ä", "ae", "ö", "oe", "ü", "ue", "ß", "ss")
 )
@@ -176,13 +179,13 @@ func (f *Fleet) Add(ctx context.Context, p config.Printer) (View, error) {
 	if !ok {
 		return View{}, ErrMaker
 	}
-	if p.Name == "" || utf8.RuneCountInString(p.Name) > 40 {
+	if p.Name == "" || utf8.RuneCountInString(p.Name) > 40 || strings.ContainsFunc(p.Name, unicode.IsControl) {
 		return View{}, ErrName
 	}
 	if _, err := netip.ParseAddr(p.Host); err != nil && !hostName.MatchString(p.Host) {
 		return View{}, ErrHost
 	}
-	if p.AccessCode == "" || len(p.AccessCode) > 32 {
+	if !accessCode.MatchString(p.AccessCode) {
 		return View{}, ErrCode
 	}
 	serial, err := maker.Find(ctx, p)

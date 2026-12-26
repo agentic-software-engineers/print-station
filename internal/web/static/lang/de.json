@@ -111,7 +111,7 @@
   "error.printer_maker": "Diesen Hersteller kennt Print Station noch nicht.",
   "error.printer_name": "Gib dem Drucker einen Namen mit höchstens 40 Zeichen.",
   "error.printer_host": "Das ist keine gültige IP-Adresse.",
-  "error.printer_code": "Der Zugangscode fehlt oder ist zu lang.",
+  "error.printer_code": "Das ist kein gültiger Zugangscode. Prüfe, ob du dich vertippt hast.",
   "error.camera_unavailable": "Gerade gibt es kein Bild.",
   "error.file_missing": "Diese Datei gibt es nicht mehr.",
   "error.file_picture": "Diese Datei hat kein Bild.",
