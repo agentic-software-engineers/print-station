@@ -100,7 +100,6 @@
   "error.printer_access": "The access code is wrong.",
   "error.printer_other": "There is no matching printer at this address.",
   "error.printer_missing": "This printer is gone.",
-  "error.printer_exists": "This printer is there already.",
   "error.printer_maker": "Print Station does not know this maker yet.",
   "error.printer_name": "Give the printer a name of at most 40 characters.",
   "error.printer_host": "This is not a valid IP address.",

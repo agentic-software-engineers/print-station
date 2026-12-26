@@ -22,7 +22,6 @@ import (
 var (
 	ErrNoPrinter = fault.New(fault.ErrNotExist, "printer_missing", "there is no such printer")
 	ErrMaker     = fault.New(fault.ErrInvalid, "printer_maker", "this maker of printers is unknown")
-	ErrTwice     = fault.New(fault.ErrExists, "printer_exists", "this printer is there already")
 	ErrName      = fault.New(fault.ErrInvalid, "printer_name", "a printer needs a name of at most 40 characters")
 	ErrHost      = fault.New(fault.ErrInvalid, "printer_host", "the address of a printer is an IP address or the name of a device")
 	ErrCode      = fault.New(fault.ErrInvalid, "printer_code", "the access code is missing or too long")
@@ -76,7 +75,7 @@ type Fleet struct {
 
 	mu   sync.RWMutex
 	open map[string]printer.Printer
-	// starts holds a lock for every printer that a print was started on.
+	// starts holds a lock for every connection that a print was started on.
 	starts sync.Map
 }
 
@@ -89,7 +88,7 @@ func Open(store *config.Store, makers map[string]Maker) (*Fleet, error) {
 			f.Close()
 			return nil, fmt.Errorf("the settings name the printer %q of the unknown type %q", p.Name, p.Type)
 		}
-		f.open[p.ID] = maker.Connect(p)
+		f.open[p.ID] = f.connect(maker, p)
 	}
 	return f, nil
 }
@@ -110,8 +109,21 @@ func (f *Fleet) Makers() []Choice {
 	return choices
 }
 
-func (f *Fleet) starting(id string) *sync.Mutex {
-	lock, _ := f.starts.LoadOrStore(id, new(sync.Mutex))
+// connect opens a connection. A printer that is there more than once has one connection for all its entries, so every
+// entry knows about a print that was started on another. The caller holds the lock.
+func (f *Fleet) connect(maker Maker, p config.Printer) printer.Printer {
+	for _, held := range f.store.Get().Printers {
+		open, ok := f.open[held.ID]
+		held.ID, held.Name = p.ID, p.Name
+		if ok && held == p {
+			return open
+		}
+	}
+	return maker.Connect(p)
+}
+
+func (f *Fleet) starting(p printer.Printer) *sync.Mutex {
+	lock, _ := f.starts.LoadOrStore(p, new(sync.Mutex))
 	return lock.(*sync.Mutex)
 }
 
@@ -181,9 +193,6 @@ func (f *Fleet) Add(ctx context.Context, p config.Printer) (View, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	err = f.store.Update(func(c *config.Config) error {
-		if slices.ContainsFunc(c.Printers, func(held config.Printer) bool { return held.Serial == p.Serial }) {
-			return ErrTwice
-		}
 		p.ID = freeID(p.Name, c.Printers)
 		c.Printers = append(c.Printers, p)
 		return nil
@@ -191,7 +200,7 @@ func (f *Fleet) Add(ctx context.Context, p config.Printer) (View, error) {
 	if err != nil {
 		return View{}, err
 	}
-	open := maker.Connect(p)
+	open := f.connect(maker, p)
 	f.open[p.ID] = open
 	return View{ID: p.ID, Name: p.Name, Status: open.Status()}, nil
 }
@@ -211,8 +220,14 @@ func (f *Fleet) Remove(id string) error {
 	if err != nil {
 		return err
 	}
-	open.Close()
 	delete(f.open, id)
+	for _, other := range f.open {
+		if other == open {
+			return nil
+		}
+	}
+	open.Close()
+	f.starts.Delete(open)
 	return nil
 }
 

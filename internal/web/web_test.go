@@ -162,7 +162,7 @@ func TestPrintersAreAddedAndRemovedWithoutShowingTheirCode(t *testing.T) {
 	p.want("POST", "/api/printers", `{"type":"bambu","name":" ","host":"192.0.2.1","accessCode":"12345678"}`, 400, "printer_name")
 	p.want("POST", "/api/printers", `{"type":"bambu","name":"Büro","host":"a b","accessCode":"12345678"}`, 400, "printer_host")
 	p.want("POST", "/api/printers", `{"type":"bambu","name":"Mini","host":"192.0.2.1","accessCode":"12345678"}`, 201, `"id":"mini"`)
-	p.want("POST", "/api/printers", `{"type":"bambu","name":"Again","host":"192.0.2.1","accessCode":"12345678"}`, 409, "printer_exists")
+	p.want("POST", "/api/printers", `{"type":"bambu","name":"Again","host":"192.0.2.1","accessCode":"12345678"}`, 201, `"id":"again"`)
 	p.want("POST", "/api/printers", `{"type":"bambu","name":"Mini","host":"192.0.2.2","accessCode":"12345678"}`, 201, `"id":"mini-2"`)
 	p.want("POST", "/api/printers", `{"type":"bambu","name":"Büro 1","host":"192.0.2.3","accessCode":"12345678"}`, 201, `"id":"buero-1"`)
 	if list := p.want("GET", "/api/printers", "", 200, `"state":"idle"`); strings.Contains(list, accessCode) {

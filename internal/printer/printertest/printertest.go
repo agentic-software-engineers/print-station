@@ -19,6 +19,7 @@ type Printer struct {
 	state printer.State
 	files map[string]string
 	did   []string
+	ended bool
 }
 
 // New is an idle printer with the given files on its storage, by their paths.
@@ -105,5 +106,16 @@ func (p *Printer) Resume(context.Context) error { return p.do("resume", printer.
 // Stop ends the print.
 func (p *Printer) Stop(context.Context) error { return p.do("stop", printer.Failed) }
 
-// Close does nothing.
-func (p *Printer) Close() {}
+// Close remembers that it was called.
+func (p *Printer) Close() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.ended = true
+}
+
+// Closed says whether the connection was closed.
+func (p *Printer) Closed() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.ended
+}

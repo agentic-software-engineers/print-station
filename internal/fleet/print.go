@@ -107,7 +107,7 @@ func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *
 		return err
 	}
 	// Only one print at a time gets past here, and it looks at the state itself.
-	lock := f.starting(id)
+	lock := f.starting(p)
 	if !lock.TryLock() {
 		return printer.ErrBusy
 	}

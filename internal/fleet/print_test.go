@@ -182,3 +182,51 @@ func TestAnActionNeedsAPrint(t *testing.T) {
 		t.Errorf("the printer did %q, want %q", got, want)
 	}
 }
+
+func TestTheSamePrinterTwiceHasOneConnection(t *testing.T) {
+	store, err := config.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var opened []*printertest.Printer
+	makers := map[string]Maker{"any": {
+		Find: func(context.Context, config.Printer) (string, error) { return "serial", nil },
+		Connect: func(config.Printer) printer.Printer {
+			opened = append(opened, printertest.New(nil))
+			return opened[len(opened)-1]
+		},
+	}}
+	f, err := Open(store, makers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []config.Printer{
+		{Type: "any", Name: "One", Host: "192.0.2.1", AccessCode: "1"},
+		{Type: "any", Name: "Two", Host: "192.0.2.1", AccessCode: "1"},
+		{Type: "any", Name: "Other", Host: "192.0.2.2", AccessCode: "1"},
+	} {
+		if _, err := f.Add(t.Context(), p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(opened) != 2 {
+		t.Fatalf("there are %d connections, want 2", len(opened))
+	}
+
+	if err := f.Remove("one"); err != nil || opened[0].Closed() {
+		t.Errorf("removing one entry gives %v and closed is %t, want the connection open for the other", err, opened[0].Closed())
+	}
+	if err := f.Remove("two"); err != nil || !opened[0].Closed() || opened[1].Closed() {
+		t.Errorf("removing the last entry (%v) must close its connection and no other", err)
+	}
+
+	for _, name := range []string{"Three", "Four"} {
+		if _, err := f.Add(t.Context(), config.Printer{Type: "any", Name: name, Host: "192.0.2.3", AccessCode: "1"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	opened = nil
+	if _, err := Open(store, makers); err != nil || len(opened) != 2 {
+		t.Errorf("a restart gives %d connections and %v, want 2", len(opened), err)
+	}
+}
