@@ -2,6 +2,8 @@
   "language": "Deutsch",
   "title": "Print Station",
   "settings": "Einstellungen",
+  "tabs": "Drucker",
+  "tabs.overview": "Übersicht",
   "close": "Schließen",
   "cancel": "Doch nicht",
   "setup.title": "Willkommen!",

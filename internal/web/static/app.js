@@ -3,12 +3,14 @@
 import { loadPicture } from "./camera.js";
 import { $, ask, askTwice, attempt, onSignedOut, say, show, useTexts, wait } from "./core.js";
 import { drawFiles, loadFiles, openFile } from "./files.js";
-import { usePrinters } from "./print.js";
+import { preferPrinter, usePrinters } from "./print.js";
 
 let state = { languages: [], makers: [] };
 let printers = [];
 // adding says whether the form for another printer is open.
 let adding = false;
+// current is the printer whose page is open, and empty in the overview.
+let current = "";
 
 // Languages
 
@@ -78,8 +80,20 @@ function details(status) {
   });
 }
 
+// markOf is the colour of the dot beside a state. The words always say the same.
+function markOf(status) {
+  if (status.errors) return "help";
+  return { idle: "good", finished: "good", preparing: "busy", printing: "busy", paused: "wait", failed: "wait" }[status.state] ?? "off";
+}
+
 function drawPrinter(card, { id, name, status }) {
-  $(".name", card).textContent = name;
+  const link = $(".name a", card);
+  link.textContent = name;
+  // In the overview the whole card leads to the page of the printer.
+  if (current) link.removeAttribute("href");
+  else link.href = `#${id}`;
+  card.hidden = Boolean(current) && id !== current;
+  card.dataset.mark = markOf(status);
   const title = say(`state.${status.state}`);
   // Screen readers read the state again whenever it is written, so it is written only when it changed.
   if ($(".state", card).textContent !== title) $(".state", card).textContent = title;
@@ -88,17 +102,55 @@ function drawPrinter(card, { id, name, status }) {
   $(".title", card).textContent = status.job ?? "";
   $(".percent", card).textContent = `${status.progress ?? 0} %`;
   $("progress", card).value = status.progress ?? 0;
-  $(".finish", card).hidden = !status.finishAt;
   $(".finish", card).textContent = status.finishAt ? finishText(status.finishAt) : "";
   const rows = details(status);
-  $(".facts", card).hidden = rows.length === 0;
+  $(".facts", card).hidden = !current || rows.length === 0;
   $("dl", card).replaceChildren(...rows);
   const offline = status.state === "offline";
-  $("figure", card).hidden = offline;
-  $(".stored", card).hidden = offline;
+  card.dataset.offline = offline;
+  // The overview keeps the place of the picture, so the cards look alike.
+  $("figure", card).hidden = offline && Boolean(current);
+  if (offline) {
+    $("figure img", card).hidden = true;
+    $("figcaption", card).hidden = false;
+    $("figcaption", card).textContent = say("camera.none");
+  }
+  $(".stored", card).hidden = offline || !current;
   drawActions(card, id, status.state);
-  if (!$("figcaption", card).textContent) $("figcaption", card).textContent = say("camera.wait");
+  $(".actions", card).hidden = !current || !$(".actions", card).children.length;
 }
+
+// drawTabs shows the menu. It is made anew only when something in it changed, so it keeps the focus.
+function drawTabs(visible) {
+  const place = $("#tabs");
+  place.hidden = !visible;
+  const entries = [{ id: "", name: say("tabs.overview") }, ...printers.map(({ id, name, status }) => ({ id, name, mark: markOf(status) }))];
+  const shown = JSON.stringify([current, entries]);
+  if (place.dataset.shown === shown) return;
+  place.dataset.shown = shown;
+  place.replaceChildren(...entries.map(({ id, name, mark }) => {
+    const link = document.createElement("a");
+    link.href = `#${id}`;
+    link.textContent = name;
+    if (mark) link.dataset.mark = mark;
+    if (id === current) link.setAttribute("aria-current", "page");
+    return link;
+  }));
+  if (visible) $("[aria-current]", place).scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+// choosePage finds out which printer the address names. Nothing stands for the overview.
+function choosePage() {
+  const named = printers.length === 1 ? printers[0].id : location.hash.slice(1);
+  const before = current;
+  current = printers.some(({ id }) => id === named) ? named : "";
+  if (current && current !== before) preferPrinter(current);
+}
+
+addEventListener("hashchange", () => {
+  draw();
+  scrollTo({ top: 0 });
+});
 
 // drawActions shows what can be done with the print. The buttons are made anew only when the state or the language
 // changed, so a question on one of them stays.
@@ -138,7 +190,6 @@ function drawActions(card, id, state) {
     buttons.push(stop);
   }
   place.replaceChildren(...buttons);
-  place.hidden = buttons.length === 0;
 }
 
 // loadStored lists the files on the printer. A tap on one brings it here and opens it.
@@ -181,17 +232,22 @@ async function loadStored(card) {
 }
 
 function draw() {
+  choosePage();
   const inside = state.ready && state.signedIn;
+  const form = inside && printers.loaded && (printers.length === 0 || adding);
+  const pages = inside && printers.length > 0 && !adding;
   $("#setup").hidden = state.ready !== false;
   $("#login").hidden = !state.ready || state.signedIn;
   $("#open-settings").hidden = !inside;
   $("#language-top").hidden = inside;
-  $("#add").hidden = !inside || !printers.loaded || (printers.length > 0 && !adding);
-  $("#files").hidden = !inside || printers.length === 0;
+  $("#add").hidden = !form;
+  $("#files").hidden = !pages;
   $("#add-cancel").hidden = printers.length === 0;
+  document.body.dataset.page = !pages ? "form" : current ? "printer" : "overview";
+  drawTabs(pages && printers.length > 1);
 
   const place = $("#printers");
-  place.hidden = !inside;
+  place.hidden = !pages;
   for (const card of [...place.children]) {
     if (!printers.some(({ id }) => id === card.dataset.id)) card.remove();
   }
@@ -254,7 +310,7 @@ async function followPrinters() {
 
 async function followCameras() {
   for (;;) {
-    const cards = [...$("#printers").children].filter((card) => !$("figure", card).hidden);
+    const cards = [...$("#printers").children].filter((card) => !card.hidden && card.dataset.offline !== "true");
     if (watching()) await Promise.all(cards.map((card) => loadPicture($("figure", card), card.dataset.id)));
     await wait(1);
   }
@@ -293,9 +349,10 @@ onSend("#login", async (values) => {
 });
 onSend("#add", async (values, button) => {
   button.textContent = say("add.wait");
-  await ask("POST", "api/printers", values);
+  const { id } = await ask("POST", "api/printers", values);
   adding = false;
   await loadPrinters();
+  location.hash = id;
 });
 
 $("#add-cancel").addEventListener("click", () => {

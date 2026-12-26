@@ -5,6 +5,8 @@ import { $, ask, attempt, say, show, wait } from "./core.js";
 
 let printers = [];
 let job = null;
+// wanted is the printer whose page is open.
+let wanted = "";
 // sending says whether a file is on its way to a printer.
 let sending = false;
 
@@ -17,11 +19,18 @@ export function usePrinters(list) {
   const shown = JSON.stringify(list.map(({ id, name }) => [id, name]));
   // The choice is made anew only when the printers changed, so it stays the way it was set.
   if (select.dataset.shown !== shown) {
-    const before = select.value;
+    const before = select.value || wanted;
     select.dataset.shown = shown;
     select.replaceChildren(...list.map(({ id, name }) => new Option(name, id, false, id === before)));
   }
   $("#print-on").hidden = list.length < 2;
+  drawPrint();
+}
+
+// preferPrinter chooses the printer to print on, until someone chooses another.
+export function preferPrinter(id) {
+  wanted = id;
+  $("#print-on select").value = id;
   drawPrint();
 }
 
@@ -73,6 +82,7 @@ async function start(printer, { file, plate }) {
     await ask("POST", `api/printers/${encodeURIComponent(printer.id)}/print`, { file: file.id, plate: plate.number });
     $("#sure").close();
     $("#look").close();
+    location.hash = printer.id;
     scrollTo({ top: 0, behavior: "smooth" });
   });
   busy(false);

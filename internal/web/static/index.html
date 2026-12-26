@@ -16,10 +16,13 @@
     <select id="language-top" data-label="settings.language"></select>
   </header>
 
+  <nav id="tabs" data-label="tabs" hidden></nav>
+
   <main>
     <p id="notice" class="error" role="alert" hidden></p>
 
-    <form id="setup" class="card" hidden>
+    <form id="setup" class="card welcome" hidden>
+      <img src="mark.svg" alt="" width="96" height="96">
       <h2 data-text="setup.title"></h2>
       <p data-text="setup.text"></p>
       <label><span data-text="setup.code"></span>
@@ -32,7 +35,8 @@
       <button class="main" data-text="setup.go"></button>
     </form>
 
-    <form id="login" class="card" hidden>
+    <form id="login" class="card welcome" hidden>
+      <img src="mark.svg" alt="" width="96" height="96">
       <h2 data-text="login.title"></h2>
       <p data-text="login.text"></p>
       <label><span data-text="login.password"></span>
@@ -75,7 +79,7 @@
 
   <template id="printer">
     <article class="card printer">
-      <p class="name"></p>
+      <p class="name"><a></a></p>
       <h2 class="state" role="status"></h2>
       <p class="problem error" data-text="problem" hidden></p>
       <figure>
@@ -83,9 +87,9 @@
         <figcaption></figcaption>
       </figure>
       <div class="job" hidden>
-        <div class="line"><strong class="title"></strong><span class="percent"></span></div>
+        <div class="line"><span class="percent"></span><span class="finish"></span></div>
         <progress max="100" value="0"></progress>
-        <p class="finish"></p>
+        <p class="title"></p>
       </div>
       <p class="failed error" role="alert" hidden></p>
       <div class="actions row" hidden></div>
