@@ -1,9 +1,10 @@
 // The page of Print Station: it asks the interface of the server and shows what it says.
 
 import { loadPicture } from "./camera.js";
-import { $, ask, askTwice, attempt, onSignedOut, say, show, useTexts, wait } from "./core.js";
-import { drawFiles, loadFiles, openFile } from "./files.js";
+import { $, ask, askTwice, attempt, onSignedOut, say, show, translate, useTexts, wait } from "./core.js";
+import { drawFiles, loadFiles } from "./files.js";
 import { preferPrinter, usePrinters } from "./print.js";
+import { openStorage } from "./storage.js";
 
 let state = { languages: [], makers: [] };
 let printers = [];
@@ -36,13 +37,6 @@ async function speak(code) {
   draw();
   drawList();
   usePrinters(printers);
-}
-
-function translate(root) {
-  for (const element of root.querySelectorAll("[data-text]")) element.textContent = say(element.dataset.text);
-  for (const element of root.querySelectorAll("[data-example]")) element.placeholder = say(element.dataset.example);
-  for (const element of root.querySelectorAll("[data-label]")) element.setAttribute("aria-label", say(element.dataset.label));
-  for (const element of root.querySelectorAll("[data-alt]")) element.alt = say(element.dataset.alt);
 }
 
 for (const select of [$("#language"), $("#language-top")]) {
@@ -214,45 +208,6 @@ function drawActions(card, id, state) {
   place.replaceChildren(...buttons);
 }
 
-// loadStored lists the files on the printer. A tap on one brings it here and opens it.
-async function loadStored(card) {
-  const at = `api/printers/${encodeURIComponent(card.dataset.id)}/files`;
-  const place = $(".stored .error", card);
-  const hint = $(".stored .hint", card);
-  const list = $(".stored ul", card);
-  list.replaceChildren();
-  hint.hidden = false;
-  hint.textContent = say("stored.wait");
-  await attempt(place, async () => {
-    const { files } = await ask("GET", at);
-    hint.textContent = files.length ? "" : say("stored.none");
-    list.replaceChildren(...files.map(({ path, name, size }) => {
-      const row = document.createElement("li");
-      const button = document.createElement("button");
-      const title = document.createElement("span");
-      const note = document.createElement("small");
-      title.textContent = name;
-      note.textContent = say("stored.size", { size: Math.max(0.1, size / 1e6).toLocaleString(document.documentElement.lang, { maximumFractionDigits: 1 }) });
-      button.append(title, note);
-      button.addEventListener("click", async () => {
-        const text = note.textContent;
-        for (const other of list.querySelectorAll("button")) other.disabled = true;
-        note.textContent = say("files.wait");
-        await attempt(place, async () => {
-          const file = await ask("POST", at, { path });
-          await loadFiles();
-          openFile(file);
-        });
-        note.textContent = text;
-        for (const other of list.querySelectorAll("button")) other.disabled = false;
-      });
-      row.append(button);
-      return row;
-    }));
-  });
-  hint.hidden = !hint.textContent || !place.hidden;
-}
-
 function draw() {
   choosePage();
   const inside = state.ready && state.signedIn;
@@ -279,9 +234,7 @@ function draw() {
       card = $("#printer").content.cloneNode(true).firstElementChild;
       card.dataset.id = printer.id;
       place.append(card);
-      $(".stored", card).addEventListener("toggle", () => {
-        if ($(".stored", card).open) loadStored(card);
-      });
+      $(".stored", card).addEventListener("click", () => openStorage(printer.id));
     }
     translate(card);
     drawPrinter(card, printer);
@@ -422,6 +375,7 @@ async function refresh() {
     $("#settings").close();
     $("#look").close();
     $("#sure").close();
+    $("#storage").close();
   }
   draw();
 }

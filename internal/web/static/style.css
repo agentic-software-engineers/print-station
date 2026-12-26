@@ -105,7 +105,6 @@ progress::-webkit-progress-bar { background: var(--line); }
 progress::-webkit-progress-value { background: var(--tide); border-radius: 8px; }
 progress::-moz-progress-bar { background: var(--tide); border-radius: 8px; }
 
-summary { cursor: pointer; color: var(--soft); min-height: 32px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; margin: 8px 0 0; }
 dt { color: var(--soft); }
 dd { margin: 0; overflow-wrap: anywhere; }
@@ -147,10 +146,19 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #sure[open] { display: grid; gap: 16px; }
 
 .actions button { flex: 1; min-height: 58px; }
-.stored ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
-.stored li button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; text-align: left; background: var(--page); }
-.stored span { overflow-wrap: anywhere; min-width: 0; }
-.stored small { white-space: nowrap; }
+.facts h3 { color: var(--soft); }
+.icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; border: 1px solid var(--line); border-radius: 12px; color: var(--accent); }
+.icon:hover { border-color: var(--accent); }
+.icon.delete { color: var(--error); }
+.icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+#storage[open] { display: grid; gap: 16px; }
+#storage li { flex-wrap: wrap; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+#storage li > div:first-child { flex: 1; min-width: 0; display: grid; }
+#storage .yes { color: var(--error); }
+#storage ul[inert] { opacity: .6; }
+#storage .question { flex-basis: 100%; gap: 8px; }
+#storage .question button { flex: 1; }
+.hint:empty { display: none; }
 .hint { color: var(--soft); }
 #plates { flex-wrap: wrap; }
 #looks { flex-wrap: wrap; }

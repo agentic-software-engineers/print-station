@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net/http"
 	"path"
 	"strconv"
@@ -138,6 +139,8 @@ func (s *Server) Handler() http.Handler {
 	handle("GET /api/printers/{id}/camera", programs, s.camera)
 	handle("GET /api/printers/{id}/files", programs, s.stored)
 	handle("POST /api/printers/{id}/files", programs, s.fetch)
+	handle("DELETE /api/printers/{id}/files", programs, s.deleteStored)
+	handle("GET /api/printers/{id}/files/content", programs, s.download)
 	// Only people start or go on with a print, since someone has to look at the bed first.
 	handle("POST /api/printers/{id}/print", people, s.print)
 	handle("POST /api/printers/{id}/resume", people, s.act("resume"))
@@ -309,6 +312,45 @@ func (s *Server) fetch(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return reply(w, http.StatusCreated, file)
+}
+
+func (s *Server) deleteStored(w http.ResponseWriter, r *http.Request) error {
+	if err := s.fleet.Delete(r.Context(), r.PathValue("id"), r.URL.Query().Get("path")); err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+// download sends a file on a printer to the one who asks, without keeping it.
+func (s *Server) download(w http.ResponseWriter, r *http.Request) error {
+	from := r.URL.Query().Get("path")
+	out := &begun{Writer: w}
+	err := s.fleet.Download(r.Context(), r.PathValue("id"), from, func(size int64) {
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(from)}))
+		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
+	}, out)
+	if err != nil && out.yes {
+		// All that is left is to break it off, so nobody takes half a file for a whole one.
+		slog.Error("send a file of a printer", "error", err)
+		panic(http.ErrAbortHandler)
+	}
+	if err != nil {
+		w.Header().Del("Content-Disposition")
+		w.Header().Del("Content-Length")
+	}
+	return err
+}
+
+// begun knows whether something was written.
+type begun struct {
+	io.Writer
+	yes bool
+}
+
+func (b *begun) Write(p []byte) (int, error) {
+	b.yes = true
+	return b.Writer.Write(p)
 }
 
 func (s *Server) print(w http.ResponseWriter, r *http.Request) error {

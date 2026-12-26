@@ -97,16 +97,11 @@
       </div>
       <p class="failed error" role="alert" hidden></p>
       <div class="actions row" hidden></div>
-      <details class="stored">
-        <summary data-text="stored"></summary>
-        <p class="error" role="alert" hidden></p>
-        <p class="hint" hidden></p>
-        <ul></ul>
-      </details>
-      <details class="facts">
-        <summary data-text="details"></summary>
+      <section class="facts">
+        <h3 data-text="details"></h3>
         <dl></dl>
-      </details>
+      </section>
+      <button class="stored" data-text="stored"></button>
     </article>
   </template>
 
@@ -128,6 +123,29 @@
     <button id="print" class="main" data-text="print.go"></button>
     <small id="print-not" hidden></small>
     <button id="remove-file"></button>
+  </dialog>
+
+  <template id="stored-file">
+    <li>
+      <div><strong></strong><small></small></div>
+      <button class="icon fetch" data-label="stored.fetch"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="14" width="16" height="6" rx="2"/><path d="M8 17h.01M12 3v8M8.5 7.5 12 11l3.5-3.5"/></svg></button>
+      <a class="icon save" data-label="stored.save" download><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M4 20h16"/></svg></a>
+      <button class="icon delete" data-label="stored.delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+      <div class="question row" hidden>
+        <button class="yes" data-text="stored.delete.sure"></button>
+        <button class="no quiet" data-text="cancel"></button>
+      </div>
+    </li>
+  </template>
+
+  <dialog id="storage" aria-labelledby="storage-title">
+    <div class="line">
+      <h2 id="storage-title" data-text="stored"></h2>
+      <button id="close-storage" class="quiet" data-text="close"></button>
+    </div>
+    <p class="hint"></p>
+    <p class="error" role="alert" hidden></p>
+    <ul></ul>
   </dialog>
 
   <dialog id="sure" aria-labelledby="sure-title">

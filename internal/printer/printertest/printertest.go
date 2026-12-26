@@ -92,6 +92,15 @@ func (p *Printer) Send(_ context.Context, name string, content io.Reader) (strin
 	return "/" + name, err
 }
 
+// Delete forgets a file.
+func (p *Printer) Delete(_ context.Context, path string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.files, path)
+	p.did = append(p.did, "delete "+path)
+	return nil
+}
+
 // Start prints.
 func (p *Printer) Start(_ context.Context, job printer.Job) error {
 	return p.do("start "+job.Path, printer.Printing)

@@ -247,15 +247,22 @@ func TestOnlyAPersonStartsAPrint(t *testing.T) {
 
 	program.want("GET", "/api/printers/mini/files", "", 200, `"name":"vase"`)
 	program.want("POST", "/api/printers/mini/files", `{"path":"/vase.3mf"}`, 400, "file_not_sliced")
+	program.want("GET", "/api/printers/mini/files/content?path=/vase.3mf", "", 200, "no archive")
+	program.want("GET", "/api/printers/mini/files/content?path=/other.3mf", "", 404, "stored_missing")
 	program.want("POST", "/api/printers/mini/print", job, 401, "sign_in")
 	program.want("POST", "/api/printers/mini/stop", "", 400, "printer_action")
 	p.want("POST", "/api/printers/mini/print", job, 200, "")
 	p.want("POST", "/api/printers/mini/print", job, 409, "printer_busy")
+	program.want("DELETE", "/api/printers/mini/files?path=/vase.3mf", "", 409, "printer_busy")
 	program.want("POST", "/api/printers/mini/pause", "", 200, "")
 	program.want("POST", "/api/printers/mini/resume", "", 401, "sign_in")
 	p.want("POST", "/api/printers/mini/resume", "", 200, "")
 	program.want("POST", "/api/printers/mini/stop", "", 200, "")
 	p.want("GET", "/api/printers/mini", "", 200, `"state":"failed"`)
+	program.want("DELETE", "/api/printers/mini/files?path=/vase.3mf", "", 200, "")
+	if list := p.want("GET", "/api/printers/mini/files", "", 200, ""); strings.Contains(list, "/vase.3mf") {
+		t.Errorf("the deleted file is still in the list: %s", list)
+	}
 }
 
 func TestTheSettingsHoldNoPasswordAndNoToken(t *testing.T) {

@@ -50,6 +50,8 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/printers
 | `GET /api/printers/{id}/camera` | a picture of the camera, as a JPEG |
 | `GET /api/printers/{id}/files` | the sliced files on the storage of the printer |
 | `POST /api/printers/{id}/files` with `{"path":"/dragon.gcode.3mf"}` | the file, copied from the printer to Print Station |
+| `GET /api/printers/{id}/files/content?path=/dragon.gcode.3mf` | the file on the printer itself |
+| `DELETE /api/printers/{id}/files?path=/dragon.gcode.3mf` | nothing, the file is gone from the printer |
 | `POST /api/printers/{id}/pause` | nothing, the print is paused |
 | `POST /api/printers/{id}/stop` | nothing, the print is over for good |
 | `GET /api/files` | every sliced file with its plates |

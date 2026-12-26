@@ -87,6 +87,8 @@ type Printer interface {
 	Fetch(ctx context.Context, path string, to io.Writer) error
 	// Send copies a file to the storage of the printer and gives its path there.
 	Send(ctx context.Context, name string, content io.Reader) (string, error)
+	// Delete removes a file from the storage of the printer.
+	Delete(ctx context.Context, path string) error
 	// Start prints a file on the storage of the printer.
 	Start(ctx context.Context, job Job) error
 	// Pause holds the print.

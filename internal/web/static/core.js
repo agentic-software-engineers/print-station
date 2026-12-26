@@ -9,6 +9,17 @@ export const useTexts = (loaded) => { texts = loaded; };
 // say is a text in the chosen language, with its {values} filled in.
 export const say = (key, values = {}) => (texts[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => values[name]);
 
+// translate fills in the texts that the page names in its attributes.
+export function translate(root) {
+  for (const element of root.querySelectorAll("[data-text]")) element.textContent = say(element.dataset.text);
+  for (const element of root.querySelectorAll("[data-example]")) element.placeholder = say(element.dataset.example);
+  for (const element of root.querySelectorAll("[data-label]")) {
+    element.setAttribute("aria-label", say(element.dataset.label));
+    if (element.matches(".icon")) element.title = say(element.dataset.label);
+  }
+  for (const element of root.querySelectorAll("[data-alt]")) element.alt = say(element.dataset.alt);
+}
+
 export const wait = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
 
 let signedOut = async () => {};

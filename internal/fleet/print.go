@@ -93,6 +93,43 @@ func (f *Fleet) Fetch(ctx context.Context, id, from string, files *library.Libra
 	return library.File{}, printer.ErrNoStored
 }
 
+// Download copies a file from the storage of a printer to someone. The size is told before the first byte.
+func (f *Fleet) Download(ctx context.Context, id, from string, tell func(size int64), to io.Writer) error {
+	p, err := f.get(id)
+	if err != nil {
+		return err
+	}
+	stored, err := p.Stored(ctx)
+	if err != nil {
+		return err
+	}
+	at := slices.IndexFunc(stored, func(s printer.Stored) bool { return s.Path == from })
+	if at < 0 {
+		return printer.ErrNoStored
+	}
+	ctx, cancel := context.WithTimeout(ctx, transferTimeout)
+	defer cancel()
+	tell(stored[at].Size)
+	return p.Fetch(ctx, from, to)
+}
+
+// Delete removes a file from the storage of a printer. A printer that prints may still need its files.
+func (f *Fleet) Delete(ctx context.Context, id, name string) error {
+	p, err := f.get(id)
+	if err != nil {
+		return err
+	}
+	lock := f.starting(p)
+	if !lock.TryLock() {
+		return printer.ErrBusy
+	}
+	defer lock.Unlock()
+	if err := free(p); err != nil {
+		return err
+	}
+	return p.Delete(ctx, name)
+}
+
 // Print sends a plate of a file to a printer and starts it. Someone has to look first whether the bed is empty.
 func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *library.Library) error {
 	p, err := f.get(id)

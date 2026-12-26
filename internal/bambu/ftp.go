@@ -232,6 +232,15 @@ func (p *Printer) Send(ctx context.Context, name string, content io.Reader) (str
 	})
 }
 
+// Delete removes a file from the card of the printer.
+func (p *Printer) Delete(ctx context.Context, name string) error {
+	if err := checkPath(name); err != nil {
+		return err
+	}
+	_, err := withStorage(ctx, p, func(s *storage) (string, error) { return s.ask("DELE "+name, "250") })
+	return err
+}
+
 // withStorage uses the card. One connection at a time is enough for a small printer.
 func withStorage[T any](ctx context.Context, p *Printer, use func(*storage) (T, error)) (T, error) {
 	var none T

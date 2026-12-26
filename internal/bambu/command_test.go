@@ -55,6 +55,14 @@ func TestFilesGoToTheCardAndBack(t *testing.T) {
 	if err := p.Fetch(t.Context(), at, &back); err != nil || back.String() != content {
 		t.Errorf("Fetch gives %d bytes and %v, want the %d bytes of the file", back.Len(), err, len(content))
 	}
+
+	fake.Put("/other.3mf", "1")
+	if err := p.Delete(t.Context(), at); err != nil || len(fake.Files()) != 1 {
+		t.Errorf("Delete gives %v and leaves %d files, want only the other one", err, len(fake.Files()))
+	}
+	if err := p.Delete(t.Context(), at); !errors.Is(err, printer.ErrStorage) {
+		t.Errorf("Delete gives %v the second time, want %v", err, printer.ErrStorage)
+	}
 }
 
 func TestTheCardSaysWhatIsWrong(t *testing.T) {
@@ -72,6 +80,9 @@ func TestTheCardSaysWhatIsWrong(t *testing.T) {
 	for _, name := range []string{"", "/", "/config.json", "/other/a.3mf", "/../a.3mf", "/cache/../a.3mf", "a.3mf", "/a\r\nDELE b.3mf"} {
 		if err := p.Fetch(t.Context(), name, &strings.Builder{}); !errors.Is(err, printer.ErrNoStored) {
 			t.Errorf("the path %q gives %v, want %v", name, err, printer.ErrNoStored)
+		}
+		if err := p.Delete(t.Context(), name); !errors.Is(err, printer.ErrNoStored) {
+			t.Errorf("deleting the path %q gives %v, want %v", name, err, printer.ErrNoStored)
 		}
 		if err := p.Start(t.Context(), printer.Job{Path: name, Plate: 1}); !errors.Is(err, printer.ErrNoStored) {
 			t.Errorf("a print of the path %q gives %v, want %v", name, err, printer.ErrNoStored)
