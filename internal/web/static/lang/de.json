@@ -55,7 +55,7 @@
   "files.title": "Was möchtest du drucken?",
   "files.add": "Neue Datei",
   "files.wait": "Wird geladen …",
-  "files.help": "Fertig geslicte Dateien aus Bambu Studio (.3mf)",
+  "files.help": "Druckdateien aus Bambu Studio (.3mf)",
   "files.minutes": "{minutes} Min.",
   "files.hours": "{hours} Std. {minutes} Min.",
   "files.takes": "Dauert {duration}",
@@ -121,7 +121,7 @@
   "error.camera_unavailable": "Gerade gibt es kein Bild.",
   "error.file_missing": "Diese Datei gibt es nicht mehr.",
   "error.file_picture": "Diese Datei hat kein Bild.",
-  "error.file_not_sliced": "Diese Datei ist nicht druckfertig. Slice sie zuerst in Bambu Studio und exportiere die geslicte Datei.",
+  "error.file_not_sliced": "Diese Datei ist noch nicht druckfertig. Öffne sie in Bambu Studio, klicke auf „Slice“ und exportiere danach die Druckdatei.",
   "error.file_too_large": "Die Datei ist zu groß. Es gehen höchstens 200 MB.",
   "error.printer_storage": "Der Speicher des Druckers ist gerade nicht erreichbar. Steckt eine Karte im Drucker?",
   "error.stored_missing": "Diese Datei liegt nicht mehr auf dem Drucker.",
@@ -130,6 +130,6 @@
   "error.printer_refused": "Der Drucker hat das abgelehnt. Schau auf seinen Bildschirm.",
   "error.printer_developer": "Der Drucker nimmt von hier keine Befehle an. Schalte an ihm den Entwicklermodus ein.",
   "error.printer_action": "Das geht gerade nicht. Der Drucker macht inzwischen etwas anderes.",
-  "error.file_model": "Diese Datei ist für ein anderes Druckermodell geslict.",
+  "error.file_model": "Diese Datei wurde für ein anderes Druckermodell erstellt.",
   "error.file_plate": "Diese Platte gibt es in der Datei nicht."
 }

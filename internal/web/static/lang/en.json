@@ -55,7 +55,7 @@
   "files.title": "What would you like to print?",
   "files.add": "New file",
   "files.wait": "Loading …",
-  "files.help": "Sliced files from Bambu Studio (.3mf)",
+  "files.help": "Print files from Bambu Studio (.3mf)",
   "files.minutes": "{minutes} min",
   "files.hours": "{hours} h {minutes} min",
   "files.takes": "Takes {duration}",
@@ -121,7 +121,7 @@
   "error.camera_unavailable": "There is no picture right now.",
   "error.file_missing": "This file is gone.",
   "error.file_picture": "This file has no picture.",
-  "error.file_not_sliced": "This file is not ready to print. Slice it in Bambu Studio first and export the sliced file.",
+  "error.file_not_sliced": "This file is not ready to print yet. Open it in Bambu Studio, click “Slice” and then export the print file.",
   "error.file_too_large": "The file is too large. The limit is 200 MB.",
   "error.printer_storage": "The storage of the printer is out of reach right now. Is there a card in the printer?",
   "error.stored_missing": "This file is no longer on the printer.",
@@ -130,6 +130,6 @@
   "error.printer_refused": "The printer refused this. Take a look at its screen.",
   "error.printer_developer": "The printer takes no commands from here. Turn on its developer mode.",
   "error.printer_action": "This does not work right now. The printer is doing something else by now.",
-  "error.file_model": "This file is sliced for another model of printer.",
+  "error.file_model": "This file was made for another model of printer.",
   "error.file_plate": "The file has no such plate."
 }
