@@ -15,7 +15,7 @@
   <b>Open the page. Pick the file. Get the print.</b>
 </p>
 
-Print Station runs in your home network and shows what your printers are doing, with a picture of their camera. It keeps your sliced files, lists the ones on the printer, and shows each in 3D, layer by layer. A click starts the print, after a look at the bed. People open the page with one shared password. Programs use the same functions through an interface with a token.
+Print Station is one simple page for the 3D printers at home. It runs in your home network and shows what they are doing, with a picture of their camera. It keeps your sliced files, lists the ones on the printer, and shows each in 3D, layer by layer. A click starts the print, after a look at the bed. People open the page with one shared password. Programs use the same functions through an interface with a token.
 
 ## Install
 
