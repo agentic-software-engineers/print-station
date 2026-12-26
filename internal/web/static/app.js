@@ -117,7 +117,10 @@ function drawPrinter(card, { id, name, status }) {
   // Screen readers read the state again whenever it is written, so it is written only when it changed.
   if ($(".state", card).textContent !== title) $(".state", card).textContent = title;
   $(".problem", card).hidden = !status.errors;
-  $(".job", card).hidden = status.progress == null;
+  // The printer keeps the values of its last print until the next one. They only matter while it prints.
+  const ended = ["finished", "failed"].includes(status.state);
+  $(".next", card).hidden = !ended || !current;
+  $(".job", card).hidden = ended || status.progress == null;
   $(".title", card).textContent = status.job ?? "";
   $(".percent", card).textContent = `${status.progress ?? 0} %`;
   $("progress", card).value = status.progress ?? 0;

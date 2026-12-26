@@ -37,6 +37,7 @@
   "state.paused": "Der Druck macht Pause",
   "state.finished": "Der Druck ist fertig",
   "state.failed": "Der Druck wurde beendet",
+  "next": "Nimm das Teil vom Druckbett. Danach kannst du den nächsten Druck starten.",
   "problem": "Der Drucker braucht Hilfe. Schau auf seinen Bildschirm.",
   "finish.today": "Fertig um {time} Uhr",
   "finish.tomorrow": "Fertig morgen um {time} Uhr",

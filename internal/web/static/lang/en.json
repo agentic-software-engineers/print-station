@@ -37,6 +37,7 @@
   "state.paused": "The print is paused",
   "state.finished": "The print is done",
   "state.failed": "The print was ended",
+  "next": "Take the print off the bed. Then you can start the next one.",
   "problem": "The printer needs help. Take a look at its screen.",
   "finish.today": "Done at {time}",
   "finish.tomorrow": "Done tomorrow at {time}",
