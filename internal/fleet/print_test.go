@@ -299,3 +299,21 @@ func TestAnUpdateAndACopyKeepOutOfEachOthersWay(t *testing.T) {
 		t.Errorf("an update during a print gives %v", err)
 	}
 }
+
+func TestWhatWasAskedOfAPrinterEndsWithoutThePage(t *testing.T) {
+	p := printertest.New(map[string]string{"/vase.gcode.3mf": sliced(t)})
+	f, files := station(t, p)
+	closed, closePage := context.WithCancel(t.Context())
+	closePage()
+
+	if _, err := f.Fetch(closed, "mini", "/vase.gcode.3mf", files); err != nil {
+		t.Errorf("the copy ends with the page: %v", err)
+	}
+	if err := f.Delete(closed, "mini", "/vase.gcode.3mf"); err != nil {
+		t.Errorf("the deletion ends with the page: %v", err)
+	}
+	p.Set(printer.Printing)
+	if err := f.Act(closed, "mini", "pause"); err != nil {
+		t.Errorf("the pause ends with the page: %v", err)
+	}
+}

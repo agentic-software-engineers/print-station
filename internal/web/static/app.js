@@ -1,7 +1,7 @@
 // The page of Print Station: it asks the interface of the server and shows what it says.
 
 import { loadPicture } from "./camera.js";
-import { $, ask, askTwice, attempt, onSignedOut, say, show, translate, useTexts, wait } from "./core.js";
+import { $, ask, askTwice, attempt, during, onSignedOut, say, show, translate, useTexts, wait } from "./core.js";
 import { drawFiles, loadFiles } from "./files.js";
 import { preferPrinter, usePrinters } from "./print.js";
 import { openStorage } from "./storage.js";
@@ -178,12 +178,17 @@ function drawActions(card, id, state) {
   const shown = `${state} ${document.documentElement.lang}`;
   if (place.dataset.shown === shown) return;
   place.dataset.shown = shown;
-  const act = (action) => async () => {
+  const act = (action, pressed) => async () => {
     for (const button of place.children) button.disabled = true;
-    await attempt($(".failed", card), async () => {
+    await attempt($(".failed", card), () => during(pressed, say("print.moment"), async () => {
       await ask("POST", `api/printers/${encodeURIComponent(id)}/${action}`);
-      await loadPrinters();
-    });
+      // The printer takes a moment until it does what it said.
+      for (let tries = 0; tries < 15; tries++) {
+        await loadPrinters();
+        if (printers.find((printer) => printer.id === id)?.status.state !== state) return;
+        await wait(1);
+      }
+    }));
     for (const button of place.children) button.disabled = false;
   };
   const make = (text) => {
@@ -194,18 +199,18 @@ function drawActions(card, id, state) {
   const buttons = [];
   if (state === "printing") {
     const pause = make(say("print.pause"));
-    pause.onclick = act("pause");
+    pause.onclick = act("pause", pause);
     buttons.push(pause);
   }
   if (state === "paused") {
     const resume = make(say("print.resume"));
     resume.className = "main";
-    resume.onclick = act("resume");
+    resume.onclick = act("resume", resume);
     buttons.push(resume);
   }
   if (["preparing", "printing", "paused"].includes(state)) {
     const stop = make(say("print.stop"));
-    askTwice(stop, say("print.stop.sure"), act("stop"));
+    askTwice(stop, say("print.stop.sure"), act("stop", stop));
     buttons.push(stop);
   }
   place.replaceChildren(...buttons);
@@ -302,10 +307,10 @@ function onSend(selector, action) {
     event.preventDefault();
     const button = $("button.main", form);
     button.disabled = true;
-    await attempt($(".error", form), async () => {
+    await attempt($(".error", form), () => during(button, "", async () => {
       await action(Object.fromEntries(new FormData(form)), button);
       form.reset();
-    });
+    }));
     button.disabled = false;
     translate(form);
   });

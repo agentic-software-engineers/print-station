@@ -73,7 +73,10 @@ func (p *Printer) Stored(context.Context) ([]printer.Stored, error) {
 }
 
 // Fetch copies a file from the storage.
-func (p *Printer) Fetch(_ context.Context, path string, to io.Writer) error {
+func (p *Printer) Fetch(ctx context.Context, path string, to io.Writer) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	p.mu.Lock()
 	content := p.files[path]
 	p.did = append(p.did, "fetch "+path)
@@ -93,7 +96,10 @@ func (p *Printer) Send(_ context.Context, name string, content io.Reader) (strin
 }
 
 // Delete forgets a file.
-func (p *Printer) Delete(_ context.Context, path string) error {
+func (p *Printer) Delete(ctx context.Context, path string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	delete(p.files, path)
@@ -107,7 +113,12 @@ func (p *Printer) Start(_ context.Context, job printer.Job) error {
 }
 
 // Pause holds the print.
-func (p *Printer) Pause(context.Context) error { return p.do("pause", printer.Paused) }
+func (p *Printer) Pause(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return p.do("pause", printer.Paused)
+}
 
 // Resume goes on.
 func (p *Printer) Resume(context.Context) error { return p.do("resume", printer.Printing) }

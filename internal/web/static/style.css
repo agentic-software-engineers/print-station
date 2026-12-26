@@ -27,6 +27,16 @@ header, main, #tabs { width: min(100% - 32px, 1120px); margin-inline: auto; }
 [data-page="form"] :is(header, main) { max-width: 520px; }
 header { display: flex; align-items: center; gap: 12px; padding: 20px 0; }
 header h1 { flex: 1; font-size: 1.15rem; margin: 0; }
+/* The turning circle beside whatever goes on right now. */
+[aria-busy="true"]::before { content: ""; box-sizing: border-box; display: inline-block; width: 1em; height: 1em; margin-right: .5em; vertical-align: -.12em; border: .14em solid; border-right-color: transparent; border-radius: 50%; animation: turn .9s linear infinite; }
+button[aria-busy="true"] { padding-inline: 8px; }
+button[aria-busy="true"]:disabled { opacity: 1; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@keyframes fade { 50% { opacity: .3; } }
+/* Whoever wants less motion sees it fade instead. */
+@media (prefers-reduced-motion: reduce) {
+  [aria-busy="true"]::before { animation: fade 2s ease-in-out infinite; }
+}
 /* On a phone, the button of an update takes the place of the name. The logo stays. */
 @media (max-width: 480px) {
   header:has(#open-update:not([hidden])) h1 { visibility: hidden; min-width: 0; height: 1.5em; overflow: hidden; }

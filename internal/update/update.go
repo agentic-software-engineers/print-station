@@ -82,7 +82,8 @@ func (u *Updater) Check(ctx context.Context) error {
 	defer cancel()
 	// GitHub leads from this address to the newest release, whose address ends with its version.
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	answer, err := get(ctx, client, u.releases+"/latest")
+	// It holds on to its answer for minutes, but not for an address it has not seen yet.
+	answer, err := get(ctx, client, u.releases+"/latest?at="+strconv.FormatInt(time.Now().UnixNano(), 10))
 	if err != nil {
 		return ErrAsk
 	}

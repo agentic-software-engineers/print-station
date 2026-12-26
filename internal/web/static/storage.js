@@ -1,6 +1,6 @@
 // The files on the storage of a printer: bring one here, save it on this device, or delete it.
 
-import { $, ask, attempt, say, show, translate } from "./core.js";
+import { $, ask, during, say, show, translate } from "./core.js";
 import { loadFiles, openFile } from "./files.js";
 
 const dialog = $("#storage");
@@ -15,7 +15,9 @@ export async function openStorage(id) {
   const mine = ++round;
   const at = `api/printers/${encodeURIComponent(id)}/files`;
   list.replaceChildren();
+  list.inert = false;
   hint.textContent = say("stored.wait");
+  hint.setAttribute("aria-busy", "true");
   show(place);
   dialog.showModal();
   let files = [];
@@ -26,6 +28,7 @@ export async function openStorage(id) {
     problem = caught;
   }
   if (mine !== round || !dialog.open) return;
+  hint.removeAttribute("aria-busy");
   show(place, problem);
   list.replaceChildren(...files.map((file) => row(at, file)));
   hint.textContent = files.length || problem ? "" : say("stored.none");
@@ -43,16 +46,22 @@ function row(at, { path, name, size }) {
 
   // work does something that takes a while, during which no other button works.
   const work = async (text, action) => {
-    note.textContent = text;
+    show(place);
+    const mine = round;
     list.inert = true;
-    await attempt(place, action);
-    list.inert = false;
-    note.textContent = about;
+    try {
+      await during(note, text, action);
+    } catch (problem) {
+      if (mine === round) show(place, problem);
+    }
+    if (mine === round) list.inert = false;
   };
   $(".fetch", item).addEventListener("click", () => work(say("files.wait"), async () => {
+    const mine = round;
     const file = await ask("POST", at, { path });
     await loadFiles();
-    if (!dialog.open) return;
+    // Someone who closed the list or opened another one is busy with something else by now.
+    if (mine !== round || !dialog.open) return;
     dialog.close();
     openFile(file);
   }));

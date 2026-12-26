@@ -55,6 +55,20 @@ export async function attempt(place, action) {
   }
 }
 
+// during shows on an element that something goes on, with a text of its own if there is one, until the action ends.
+export async function during(element, text, action) {
+  const before = element.textContent;
+  if (text) element.textContent = text;
+  element.setAttribute("aria-busy", "true");
+  try {
+    return await action();
+  } finally {
+    element.removeAttribute("aria-busy");
+    // Whoever wrote something else meanwhile knows better.
+    if (text && element.textContent === text) element.textContent = before;
+  }
+}
+
 // askTwice runs the action of a button on its second press, and shows a question after the first.
 export function askTwice(button, question, action) {
   const text = button.textContent;

@@ -72,7 +72,8 @@ $("#print").addEventListener("click", async () => {
 function busy(on) {
   sending = on;
   $("#sure-yes").disabled = on;
-  $("#sure-no").disabled = on;
+  $("#sure-no").hidden = on;
+  $("#sure-yes").setAttribute("aria-busy", String(on));
   $("#sure-yes").textContent = say(on ? "print.wait" : "print.yes");
 }
 
