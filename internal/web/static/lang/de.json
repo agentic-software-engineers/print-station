@@ -55,7 +55,7 @@
   "files.title": "Was möchtest du drucken?",
   "files.add": "Neue Datei",
   "files.wait": "Wird geladen …",
-  "files.help": "Druckdateien aus Bambu Studio (.3mf)",
+  "files.help": "Lade nur Dateien hoch, die schon geslict sind: in Bambu Studio auf „Slice“ klicken und danach die Druckdatei exportieren (.3mf).",
   "files.minutes": "{minutes} Min.",
   "files.hours": "{hours} Std. {minutes} Min.",
   "files.takes": "Dauert {duration}",

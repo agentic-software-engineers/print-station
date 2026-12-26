@@ -55,7 +55,7 @@
   "files.title": "What would you like to print?",
   "files.add": "New file",
   "files.wait": "Loading …",
-  "files.help": "Print files from Bambu Studio (.3mf)",
+  "files.help": "Only bring files that are sliced already: click “Slice” in Bambu Studio and then export the print file (.3mf).",
   "files.minutes": "{minutes} min",
   "files.hours": "{hours} h {minutes} min",
   "files.takes": "Takes {duration}",
