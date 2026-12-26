@@ -7,16 +7,19 @@ import (
 	"embed"
 	"encoding/json"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"path"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/agentic-software-engineers/print-station/internal/config"
 	"github.com/agentic-software-engineers/print-station/internal/fault"
 	"github.com/agentic-software-engineers/print-station/internal/fleet"
+	"github.com/agentic-software-engineers/print-station/internal/library"
 )
 
 //go:embed static
@@ -46,20 +49,21 @@ type Language struct {
 type Server struct {
 	store     *config.Store
 	fleet     *fleet.Fleet
+	files     *library.Library
 	version   string
 	setupCode string
 	languages []Language
 	guard     guard
 }
 
-// New is a server over the settings and the printers.
-func New(store *config.Store, printers *fleet.Fleet, version string) (*Server, error) {
+// New is a server over the settings, the printers and the files.
+func New(store *config.Store, printers *fleet.Fleet, files *library.Library, version string) (*Server, error) {
 	languages, err := readLanguages(static)
 	if err != nil {
 		return nil, err
 	}
 	return &Server{
-		store: store, fleet: printers, version: version, setupCode: rand.Text()[:8], languages: languages,
+		store: store, fleet: printers, files: files, version: version, setupCode: rand.Text()[:8], languages: languages,
 		guard: guard{misses: map[string]miss{}},
 	}, nil
 }
@@ -132,12 +136,17 @@ func (s *Server) Handler() http.Handler {
 	handle("GET /api/printers", programs, s.printers)
 	handle("GET /api/printers/{id}", programs, s.printer)
 	handle("GET /api/printers/{id}/camera", programs, s.camera)
+	handle("GET /api/files", programs, s.listFiles)
+	handle("POST /api/files", programs, s.addFile)
+	handle("DELETE /api/files/{id}", programs, s.removeFile)
+	handle("GET /api/files/{id}/plates/{plate}/picture", programs, s.filePicture)
+	handle("GET /api/files/{id}/plates/{plate}/gcode", programs, s.filePaths)
 	files, err := fs.Sub(static, "static")
 	if err != nil {
 		panic(err) // The folder is part of the program.
 	}
 	mux.Handle("GET /", http.FileServerFS(files))
-	return http.MaxBytesHandler(guarded(mux), 64<<10)
+	return guarded(mux)
 }
 
 // guarded tells the browser to load nothing from elsewhere and turns down changes that come from other pages.
@@ -274,8 +283,70 @@ func (s *Server) removePrinter(w http.ResponseWriter, r *http.Request) error {
 	return reply(w, http.StatusOK, map[string]any{})
 }
 
+func (s *Server) listFiles(w http.ResponseWriter, _ *http.Request) error {
+	files, err := s.files.List()
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{"files": files})
+}
+
+// addFile takes the file as the body of the request, and its name from the address.
+func (s *Server) addFile(w http.ResponseWriter, r *http.Request) error {
+	if r.ContentLength > library.SizeLimit {
+		return library.ErrTooLarge
+	}
+	file, err := s.files.Add(r.URL.Query().Get("name"), r.Body)
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusCreated, file)
+}
+
+func (s *Server) removeFile(w http.ResponseWriter, r *http.Request) error {
+	if err := s.files.Remove(r.PathValue("id")); err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+func (s *Server) filePicture(w http.ResponseWriter, r *http.Request) error {
+	picture, err := s.files.Picture(r.PathValue("id"), plate(r))
+	if err != nil {
+		return err
+	}
+	// A file never changes, so its picture does not either.
+	w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	w.Header().Set("Content-Type", "image/png")
+	_, _ = w.Write(picture) //nolint:gosec // The browser takes it as nothing but a picture: nosniff is set.
+	return nil
+}
+
+func (s *Server) filePaths(w http.ResponseWriter, r *http.Request) error {
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	err := s.files.Paths(r.PathValue("id"), plate(r), w)
+	if errors.Is(err, fault.ErrNotExist) {
+		return err
+	}
+	if err != nil {
+		// The answer has begun, so all that is left is to break it off.
+		slog.Error("send the paths of a file", "error", err)
+		panic(http.ErrAbortHandler)
+	}
+	return nil
+}
+
+// plate is the number of the plate in the address, or 0, which no plate has.
+func plate(r *http.Request) int {
+	number, err := strconv.Atoi(r.PathValue("plate"))
+	if err != nil {
+		return 0
+	}
+	return number
+}
+
 func read(r *http.Request, into any) error {
-	if json.NewDecoder(r.Body).Decode(into) != nil {
+	if json.NewDecoder(io.LimitReader(r.Body, 64<<10)).Decode(into) != nil {
 		return errRequest
 	}
 	return nil

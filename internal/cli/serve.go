@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"path/filepath"
 	"strconv"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 
 	"github.com/agentic-software-engineers/print-station/internal/config"
 	"github.com/agentic-software-engineers/print-station/internal/fleet"
+	"github.com/agentic-software-engineers/print-station/internal/library"
 	"github.com/agentic-software-engineers/print-station/internal/web"
 )
 
@@ -40,7 +42,7 @@ func newServe(version string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return serve(cmd.Context(), cmd.OutOrStdout(), listener, store, version)
+			return serve(cmd.Context(), cmd.OutOrStdout(), listener, store, library.Open(filepath.Join(home, "files")), version)
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", config.DefaultPort, "the port of the web page, instead of the one in the settings")
@@ -48,18 +50,18 @@ func newServe(version string) *cobra.Command {
 }
 
 // serve answers requests until the context ends.
-func serve(ctx context.Context, out io.Writer, listener net.Listener, store *config.Store, version string) error {
+func serve(ctx context.Context, out io.Writer, listener net.Listener, store *config.Store, files *library.Library, version string) error {
 	printers, err := fleet.Open(store, fleet.Makers)
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
 	defer printers.Close()
-	page, err := web.New(store, printers, version)
+	page, err := web.New(store, printers, files, version)
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
 	server := &http.Server{
-		Handler: page.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, IdleTimeout: 2 * time.Minute,
+		Handler: page.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute,
 	}
 	_, portText, _ := net.SplitHostPort(listener.Addr().String())
 	_, _ = fmt.Fprintf(out, "Print Station runs on port %s: http://localhost:%s\n", portText, portText)

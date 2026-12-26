@@ -1,34 +1,12 @@
 // The page of Print Station: it asks the interface of the server and shows what it says.
 
-const $ = (selector, from = document) => from.querySelector(selector);
+import { $, ask, askTwice, attempt, onSignedOut, say, show, useTexts, wait } from "./core.js";
+import { drawFiles, loadFiles } from "./files.js";
 
-let texts = {};
 let state = { languages: [], makers: [] };
 let printers = [];
 // adding says whether the form for another printer is open.
 let adding = false;
-
-// say is a text in the chosen language, with its {values} filled in.
-const say = (key, values = {}) => (texts[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => values[name]);
-
-// ask sends a request to the interface and gives its answer. An error carries the key of its text.
-async function ask(method, path, body) {
-  let response;
-  try {
-    response = await fetch(path, { method, body: body && JSON.stringify(body) });
-  } catch {
-    throw new Error("network");
-  }
-  const answer = await response.json().catch(() => ({ error: "internal" }));
-  if (response.ok) return answer;
-  if (response.status === 401) await refresh();
-  throw new Error(answer.error);
-}
-
-function show(place, problem) {
-  place.hidden = !problem;
-  place.textContent = problem ? say(`error.${problem.message}`) : "";
-}
 
 // Languages
 
@@ -39,11 +17,12 @@ function chosenLanguage() {
 }
 
 async function speak(code) {
-  texts = await (await fetch(`lang/${code}.json`)).json();
+  useTexts(await (await fetch(`lang/${code}.json`)).json());
   document.documentElement.lang = code;
   document.title = say("title");
   translate(document);
   translate($("#printer").content);
+  drawFiles();
   for (const select of [$("#language"), $("#language-top")]) {
     select.replaceChildren(...state.languages.map(({ code: value, name }) => new Option(name, value, false, value === code)));
   }
@@ -123,6 +102,7 @@ function draw() {
   $("#open-settings").hidden = !inside;
   $("#language-top").hidden = inside;
   $("#add").hidden = !inside || !printers.loaded || (printers.length > 0 && !adding);
+  $("#files").hidden = !inside || printers.length === 0;
   $("#add-cancel").hidden = printers.length === 0;
 
   const place = $("#printers");
@@ -148,18 +128,11 @@ function drawList() {
     const row = document.createElement("li");
     const button = document.createElement("button");
     button.textContent = say("settings.remove");
-    button.addEventListener("click", async () => {
-      if (!button.dataset.sure) {
-        button.dataset.sure = "yes";
-        button.textContent = say("settings.remove.sure");
-        return;
-      }
-      await attempt($("#settings > .error"), async () => {
-        await ask("DELETE", `api/printers/${encodeURIComponent(id)}`);
-        await loadPrinters();
-        drawList();
-      });
-    });
+    askTwice(button, say("settings.remove.sure"), () => attempt($("#settings > .error"), async () => {
+      await ask("DELETE", `api/printers/${encodeURIComponent(id)}`);
+      await loadPrinters();
+      drawList();
+    }));
     row.append(name, button);
     return row;
   }));
@@ -193,7 +166,6 @@ async function loadPicture(card) {
 
 // Rounds
 
-const wait = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
 const watching = () => state.signedIn && !document.hidden;
 
 async function followPrinters() {
@@ -201,6 +173,7 @@ async function followPrinters() {
     if (watching()) {
       try {
         await loadPrinters();
+        await loadFiles();
         show($("#notice"));
       } catch (problem) {
         if (state.signedIn) show($("#notice"), problem);
@@ -220,16 +193,6 @@ async function followCameras() {
 
 // Forms
 
-// attempt does something and shows in the given place what went wrong.
-async function attempt(place, action) {
-  show(place);
-  try {
-    await action();
-  } catch (problem) {
-    show(place, problem);
-  }
-}
-
 function onSend(selector, action) {
   const form = $(selector);
   form.addEventListener("submit", async (event) => {
@@ -248,6 +211,7 @@ function onSend(selector, action) {
 async function enter() {
   await refresh();
   await loadPrinters();
+  await loadFiles();
 }
 
 onSend("#setup", async (values) => {
@@ -302,9 +266,11 @@ async function refresh() {
   if (!state.signedIn) {
     printers = [];
     $("#settings").close();
+    $("#look").close();
   }
   draw();
 }
+onSignedOut(refresh);
 
 await refresh();
 await speak(chosenLanguage());

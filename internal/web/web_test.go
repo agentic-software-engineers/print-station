@@ -15,6 +15,8 @@ import (
 
 	"github.com/agentic-software-engineers/print-station/internal/config"
 	"github.com/agentic-software-engineers/print-station/internal/fleet"
+	"github.com/agentic-software-engineers/print-station/internal/library"
+	"github.com/agentic-software-engineers/print-station/internal/library/librarytest"
 	"github.com/agentic-software-engineers/print-station/internal/printer"
 )
 
@@ -62,7 +64,7 @@ func open(t *testing.T, home string) *page {
 		t.Fatal(err)
 	}
 	t.Cleanup(printers.Close)
-	server, err := New(store, printers, "dev")
+	server, err := New(store, printers, library.Open(home+"/files"), "dev")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -202,6 +204,32 @@ func TestTheTokenLooksButChangesNoSettings(t *testing.T) {
 	program.want("DELETE", "/api/printers/mini", "", 401, "sign_in")
 }
 
+func TestAProgramBringsAndTakesAwayFiles(t *testing.T) {
+	p := open(t, t.TempDir())
+	p.want("POST", "/api/files?name=a.3mf", "", 401, "sign_in")
+	p.setUp()
+	token, hash := newToken()
+	if err := p.server.store.Update(func(c *config.Config) error { c.Token = hash; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	p.cookies, p.token = map[string]string{}, token
+	sliced := string(librarytest.Archive(t, map[string]string{"Metadata/plate_1.gcode": "G1 X1", "Metadata/plate_1.png": "\x89PNG\r\n\x1a\n"}))
+
+	p.want("POST", "/api/files?name=a.3mf", "no archive", 400, "file_not_sliced")
+	var file library.File
+	if err := json.Unmarshal([]byte(p.want("POST", "/api/files?name=Little_dragon.3mf", sliced, 201, "Little dragon")), &file); err != nil {
+		t.Fatal(err)
+	}
+	at := "/api/files/" + file.ID
+	p.want("GET", "/api/files", "", 200, file.ID)
+	p.want("GET", at+"/plates/1/gcode", "", 200, "G1 X1")
+	p.want("GET", at+"/plates/1/picture", "", 200, "PNG")
+	p.want("GET", at+"/plates/2/gcode", "", 404, "file_missing")
+	p.want("GET", at+"/plates/x/picture", "", 404, "file_picture")
+	p.want("DELETE", at, "", 200, "")
+	p.want("GET", "/api/files", "", 200, `"files":[]`)
+}
+
 func TestTheSettingsHoldNoPasswordAndNoToken(t *testing.T) {
 	home := t.TempDir()
 	p := open(t, home)
@@ -260,7 +288,12 @@ func TestEveryLanguageHasEveryText(t *testing.T) {
 
 	// Every text the page names exists, and so does one for every error of the server and every state of a printer.
 	html, _ := fs.ReadFile(static, "static/index.html")
-	script, _ := fs.ReadFile(static, "static/app.js")
+	scripts, _ := fs.Glob(static, "static/*.js")
+	var script []byte
+	for _, name := range scripts {
+		data, _ := fs.ReadFile(static, name)
+		script = append(script, data...)
+	}
 	var used []string
 	for _, m := range regexp.MustCompile(`data-(?:text|label|example|alt)="([^"]+)"`).FindAllStringSubmatch(string(html), -1) {
 		used = append(used, m[1])
@@ -268,7 +301,7 @@ func TestEveryLanguageHasEveryText(t *testing.T) {
 	for _, m := range regexp.MustCompile(`say\("([^"]+)"`).FindAllStringSubmatch(string(script), -1) {
 		used = append(used, m[1])
 	}
-	for _, f := range []string{"web.go", "../fleet/fleet.go", "../printer/printer.go"} {
+	for _, f := range []string{"web.go", "../fleet/fleet.go", "../printer/printer.go", "../library/library.go"} {
 		source, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

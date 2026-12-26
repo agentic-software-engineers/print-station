@@ -43,6 +43,17 @@
 
     <div id="printers"></div>
 
+    <section id="files" class="card" hidden>
+      <h2 data-text="files.title"></h2>
+      <p id="files-error" class="error" role="alert" hidden></p>
+      <div class="tiles">
+        <div id="file-list"></div>
+        <label id="bring" class="tile"><b aria-hidden="true">+</b><span data-text="files.add"></span>
+          <input type="file" accept=".3mf" multiple></label>
+      </div>
+      <small data-text="files.help"></small>
+    </section>
+
     <form id="add" class="card" hidden>
       <h2 data-text="add.title"></h2>
       <p data-text="add.text"></p>
@@ -82,6 +93,23 @@
       </details>
     </article>
   </template>
+
+  <template id="file">
+    <button class="tile"><img alt="" loading="lazy"><span class="title"></span><small></small></button>
+  </template>
+
+  <dialog id="look" aria-labelledby="look-title">
+    <div class="line">
+      <h2 id="look-title"></h2>
+      <button id="close-look" class="quiet" data-text="close"></button>
+    </div>
+    <p id="facts"></p>
+    <div id="plates" class="row" hidden></div>
+    <div id="view"></div>
+    <label id="layers" hidden><span data-text="files.layers"></span><input type="range" min="1" max="1" value="1"></label>
+    <p class="error" role="alert" hidden></p>
+    <button id="remove-file"></button>
+  </dialog>
 
   <dialog id="settings" aria-labelledby="settings-title">
     <div class="line">
