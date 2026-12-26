@@ -112,6 +112,20 @@ func (f *Fleet) Makers() []Choice {
 	return choices
 }
 
+// serialOf is the serial number of a printer that is connected already. It answers already, so
+// it need not take another connection just to say so.
+func (f *Fleet) serialOf(p config.Printer) (string, bool) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	for _, held := range f.store.Get().Printers {
+		open, ok := f.open[held.ID]
+		if ok && held.Type == p.Type && held.Host == p.Host && held.AccessCode == p.AccessCode && open.Status().State != printer.Offline {
+			return held.Serial, true
+		}
+	}
+	return "", false
+}
+
 // connect opens a connection. A printer that is there more than once has one connection for all its entries, so every
 // entry knows about a print that was started on another. The caller holds the lock.
 func (f *Fleet) connect(maker Maker, p config.Printer) printer.Printer {
@@ -188,14 +202,17 @@ func (f *Fleet) Add(ctx context.Context, p config.Printer) (View, error) {
 	if !accessCode.MatchString(p.AccessCode) {
 		return View{}, ErrCode
 	}
-	serial, err := maker.Find(ctx, p)
-	if err != nil {
-		return View{}, err
+	serial, ok := f.serialOf(p)
+	if !ok {
+		var err error
+		if serial, err = maker.Find(ctx, p); err != nil {
+			return View{}, err
+		}
 	}
 	p.Serial = serial
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	err = f.store.Update(func(c *config.Config) error {
+	err := f.store.Update(func(c *config.Config) error {
 		p.ID = freeID(p.Name, c.Printers)
 		c.Printers = append(c.Printers, p)
 		return nil

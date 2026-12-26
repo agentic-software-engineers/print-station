@@ -230,3 +230,42 @@ func TestTheSamePrinterTwiceHasOneConnection(t *testing.T) {
 		t.Errorf("a restart gives %d connections and %v, want 2", len(opened), err)
 	}
 }
+
+func TestAConnectedPrinterIsNotAskedAgain(t *testing.T) {
+	store, err := config.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, asked := printertest.New(nil), 0
+	f, err := Open(store, map[string]Maker{"any": {
+		Find: func(context.Context, config.Printer) (string, error) {
+			asked++
+			if asked > 1 {
+				return "", printer.ErrUnreachable
+			}
+			return "serial", nil
+		},
+		Connect: func(config.Printer) printer.Printer { return p },
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := config.Printer{Type: "any", Name: "Mini", Host: "192.0.2.1", AccessCode: "1"}
+	if _, err := f.Add(t.Context(), held); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.Add(t.Context(), held); err != nil || asked != 1 || store.Get().Printers[1].Serial != "serial" {
+		t.Errorf("the second entry gives %v after %d questions, want the serial number of the first", err, asked)
+	}
+
+	other := held
+	other.AccessCode = "2"
+	if _, err := f.Add(t.Context(), other); !errors.Is(err, printer.ErrUnreachable) {
+		t.Errorf("another access code gives %v, want the printer to be asked", err)
+	}
+	p.Set(printer.Offline)
+	if _, err := f.Add(t.Context(), held); !errors.Is(err, printer.ErrUnreachable) {
+		t.Errorf("a printer that is away gives %v, want %v", err, printer.ErrUnreachable)
+	}
+}
