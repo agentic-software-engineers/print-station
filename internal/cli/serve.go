@@ -42,7 +42,7 @@ func newServe(version string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return serve(cmd.Context(), cmd.OutOrStdout(), listener, store, library.Open(filepath.Join(home, "files")), version)
+			return serve(cmd.Context(), cmd.OutOrStdout(), listener, home, store, version)
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", config.DefaultPort, "the port of the web page, instead of the one in the settings")
@@ -50,23 +50,26 @@ func newServe(version string) *cobra.Command {
 }
 
 // serve answers requests until the context ends.
-func serve(ctx context.Context, out io.Writer, listener net.Listener, store *config.Store, files *library.Library, version string) error {
+func serve(ctx context.Context, out io.Writer, listener net.Listener, home string, store *config.Store, version string) error {
 	printers, err := fleet.Open(store, fleet.Makers)
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
 	defer printers.Close()
-	page, err := web.New(store, printers, files, version)
+	page, err := web.New(store, printers, library.Open(filepath.Join(home, "files")), version)
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
 	server := &http.Server{
 		Handler: page.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute,
 	}
+	if err := keepCode(home, page.SetupCode()); err != nil {
+		return errors.Join(err, listener.Close())
+	}
 	_, portText, _ := net.SplitHostPort(listener.Addr().String())
 	_, _ = fmt.Fprintf(out, "Print Station runs at http://%s\n", net.JoinHostPort(ownHost(ctx), portText))
 	if code := page.SetupCode(); code != "" {
-		_, _ = fmt.Fprintf(out, "Open the page to set it up. The setup code is %s\n", code)
+		sayCode(out, code)
 	}
 	ended := make(chan error, 1)
 	go func() { ended <- server.Serve(listener) }()

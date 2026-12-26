@@ -12,8 +12,8 @@ import (
 	"sync"
 )
 
-// homeVariable names the environment variable that says where Print Station keeps its files.
-const homeVariable = "PRINT_STATION_HOME"
+// HomeVariable names the environment variable that says where Print Station keeps its files.
+const HomeVariable = "PRINT_STATION_HOME"
 
 // DefaultPort is the port of the web page when the settings name none.
 const DefaultPort = 8080
@@ -50,9 +50,9 @@ type Store struct {
 // Home is the folder Print Station keeps its files in: the one PRINT_STATION_HOME names, else print-station in the
 // folder of the user for settings.
 func Home() (string, error) {
-	if home := os.Getenv(homeVariable); home != "" {
+	if home := os.Getenv(HomeVariable); home != "" {
 		if !filepath.IsAbs(home) {
-			return "", fmt.Errorf("%s is a full path, from the root folder on: %q", homeVariable, home)
+			return "", fmt.Errorf("%s is a full path, from the root folder on: %q", HomeVariable, home)
 		}
 		return filepath.Clean(home), nil
 	}

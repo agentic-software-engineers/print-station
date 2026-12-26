@@ -50,11 +50,11 @@ func TestAFailedChangeLeavesTheSettings(t *testing.T) {
 }
 
 func TestHome(t *testing.T) {
-	t.Setenv(homeVariable, "relative")
+	t.Setenv(HomeVariable, "relative")
 	if _, err := Home(); err == nil {
 		t.Error("a relative folder is taken, want an error")
 	}
-	t.Setenv(homeVariable, "/srv/print-station/")
+	t.Setenv(HomeVariable, "/srv/print-station/")
 	if home, err := Home(); err != nil || home != "/srv/print-station" {
 		t.Errorf("Home = %q and %v, want the named folder", home, err)
 	}
