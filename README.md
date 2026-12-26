@@ -50,9 +50,9 @@ To run it from the source instead, use `go run ./cmd/print-station serve`.
 
 ## Printers
 
-| Company | Status | Camera | Files and printing |
-|---|---|---|---|
-| **Bambu Lab** | yes, tested with the A1 mini | A1 and P1 series | yes, needs a card in the printer |
+| Company | Status |
+|---|---|
+| **Bambu Lab** | yes, tested with the A1 mini |
 
 ## Interface
 
