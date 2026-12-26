@@ -1,6 +1,7 @@
 // The files that can be printed: the list, bringing in new ones, and the look at one of them.
 
 import { $, ask, askTwice, attempt, say, show } from "./core.js";
+import { offerPrint } from "./print.js";
 
 let files = [];
 let opened = null;
@@ -78,7 +79,7 @@ addEventListener("drop", (event) => {
 
 // The look at one file
 
-function openFile(file) {
+export function openFile(file) {
   opened = { file, plate: file.plates[0] };
   show($("#look .error"));
   drawOpened();
@@ -88,6 +89,7 @@ function openFile(file) {
 
 function drawOpened() {
   const { file, plate } = opened;
+  offerPrint(file, plate);
   $("#look h2").textContent = file.name;
   const facts = [];
   if (plate.seconds) facts.push(say("files.takes", { duration: duration(plate.seconds) }));

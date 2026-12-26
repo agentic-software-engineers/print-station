@@ -1,7 +1,9 @@
 // The page of Print Station: it asks the interface of the server and shows what it says.
 
+import { loadPicture } from "./camera.js";
 import { $, ask, askTwice, attempt, onSignedOut, say, show, useTexts, wait } from "./core.js";
-import { drawFiles, loadFiles } from "./files.js";
+import { drawFiles, loadFiles, openFile } from "./files.js";
+import { usePrinters } from "./print.js";
 
 let state = { languages: [], makers: [] };
 let printers = [];
@@ -30,6 +32,7 @@ async function speak(code) {
   $("#version").textContent = say("settings.version", { version: state.version });
   draw();
   drawList();
+  usePrinters(printers);
 }
 
 function translate(root) {
@@ -75,7 +78,7 @@ function details(status) {
   });
 }
 
-function drawPrinter(card, { name, status }) {
+function drawPrinter(card, { id, name, status }) {
   $(".name", card).textContent = name;
   const title = say(`state.${status.state}`);
   // Screen readers read the state again whenever it is written, so it is written only when it changed.
@@ -88,11 +91,93 @@ function drawPrinter(card, { name, status }) {
   $(".finish", card).hidden = !status.finishAt;
   $(".finish", card).textContent = status.finishAt ? finishText(status.finishAt) : "";
   const rows = details(status);
-  $("details", card).hidden = rows.length === 0;
+  $(".facts", card).hidden = rows.length === 0;
   $("dl", card).replaceChildren(...rows);
   const offline = status.state === "offline";
   $("figure", card).hidden = offline;
+  $(".stored", card).hidden = offline;
+  drawActions(card, id, status.state);
   if (!$("figcaption", card).textContent) $("figcaption", card).textContent = say("camera.wait");
+}
+
+// drawActions shows what can be done with the print. The buttons are made anew only when the state or the language
+// changed, so a question on one of them stays.
+function drawActions(card, id, state) {
+  const place = $(".actions", card);
+  const shown = `${state} ${document.documentElement.lang}`;
+  if (place.dataset.shown === shown) return;
+  place.dataset.shown = shown;
+  const act = (action) => async () => {
+    for (const button of place.children) button.disabled = true;
+    await attempt($(".failed", card), async () => {
+      await ask("POST", `api/printers/${encodeURIComponent(id)}/${action}`);
+      await loadPrinters();
+    });
+    for (const button of place.children) button.disabled = false;
+  };
+  const make = (text) => {
+    const button = document.createElement("button");
+    button.textContent = text;
+    return button;
+  };
+  const buttons = [];
+  if (state === "printing") {
+    const pause = make(say("print.pause"));
+    pause.onclick = act("pause");
+    buttons.push(pause);
+  }
+  if (state === "paused") {
+    const resume = make(say("print.resume"));
+    resume.className = "main";
+    resume.onclick = act("resume");
+    buttons.push(resume);
+  }
+  if (["preparing", "printing", "paused"].includes(state)) {
+    const stop = make(say("print.stop"));
+    askTwice(stop, say("print.stop.sure"), act("stop"));
+    buttons.push(stop);
+  }
+  place.replaceChildren(...buttons);
+  place.hidden = buttons.length === 0;
+}
+
+// loadStored lists the files on the printer. A tap on one brings it here and opens it.
+async function loadStored(card) {
+  const at = `api/printers/${encodeURIComponent(card.dataset.id)}/files`;
+  const place = $(".stored .error", card);
+  const hint = $(".stored .hint", card);
+  const list = $(".stored ul", card);
+  list.replaceChildren();
+  hint.hidden = false;
+  hint.textContent = say("stored.wait");
+  await attempt(place, async () => {
+    const { files } = await ask("GET", at);
+    hint.textContent = files.length ? "" : say("stored.none");
+    list.replaceChildren(...files.map(({ path, name, size }) => {
+      const row = document.createElement("li");
+      const button = document.createElement("button");
+      const title = document.createElement("span");
+      const note = document.createElement("small");
+      title.textContent = name;
+      note.textContent = say("stored.size", { size: Math.max(0.1, size / 1e6).toLocaleString(document.documentElement.lang, { maximumFractionDigits: 1 }) });
+      button.append(title, note);
+      button.addEventListener("click", async () => {
+        const text = note.textContent;
+        for (const other of list.querySelectorAll("button")) other.disabled = true;
+        note.textContent = say("files.wait");
+        await attempt(place, async () => {
+          const file = await ask("POST", at, { path });
+          await loadFiles();
+          openFile(file);
+        });
+        note.textContent = text;
+        for (const other of list.querySelectorAll("button")) other.disabled = false;
+      });
+      row.append(button);
+      return row;
+    }));
+  });
+  hint.hidden = !hint.textContent || !place.hidden;
 }
 
 function draw() {
@@ -116,6 +201,9 @@ function draw() {
       card = $("#printer").content.cloneNode(true).firstElementChild;
       card.dataset.id = printer.id;
       place.append(card);
+      $(".stored", card).addEventListener("toggle", () => {
+        if ($(".stored", card).open) loadStored(card);
+      });
     }
     translate(card);
     drawPrinter(card, printer);
@@ -141,27 +229,8 @@ function drawList() {
 async function loadPrinters() {
   printers = (await ask("GET", "api/printers")).printers;
   printers.loaded = true;
+  usePrinters(printers);
   draw();
-}
-
-// loadPicture swaps the picture once the new one is here, so nothing flickers.
-async function loadPicture(card) {
-  const image = $("figure img", card);
-  const caption = $("figcaption", card);
-  try {
-    const response = await fetch(`api/printers/${encodeURIComponent(card.dataset.id)}/camera`);
-    if (!response.ok) throw new Error();
-    const before = image.src;
-    image.src = URL.createObjectURL(await response.blob());
-    await image.decode();
-    if (before) URL.revokeObjectURL(before);
-    image.hidden = false;
-    caption.hidden = true;
-  } catch {
-    image.hidden = true;
-    caption.hidden = false;
-    caption.textContent = say("camera.none");
-  }
 }
 
 // Rounds
@@ -186,7 +255,7 @@ async function followPrinters() {
 async function followCameras() {
   for (;;) {
     const cards = [...$("#printers").children].filter((card) => !$("figure", card).hidden);
-    if (watching()) await Promise.all(cards.map(loadPicture));
+    if (watching()) await Promise.all(cards.map((card) => loadPicture($("figure", card), card.dataset.id)));
     await wait(1);
   }
 }
@@ -267,6 +336,7 @@ async function refresh() {
     printers = [];
     $("#settings").close();
     $("#look").close();
+    $("#sure").close();
   }
   draw();
 }

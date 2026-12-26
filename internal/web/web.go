@@ -136,6 +136,13 @@ func (s *Server) Handler() http.Handler {
 	handle("GET /api/printers", programs, s.printers)
 	handle("GET /api/printers/{id}", programs, s.printer)
 	handle("GET /api/printers/{id}/camera", programs, s.camera)
+	handle("GET /api/printers/{id}/files", programs, s.stored)
+	handle("POST /api/printers/{id}/files", programs, s.fetch)
+	// Only people start or go on with a print, since someone has to look at the bed first.
+	handle("POST /api/printers/{id}/print", people, s.print)
+	handle("POST /api/printers/{id}/resume", people, s.act("resume"))
+	handle("POST /api/printers/{id}/pause", programs, s.act("pause"))
+	handle("POST /api/printers/{id}/stop", programs, s.act("stop"))
 	handle("GET /api/files", programs, s.listFiles)
 	handle("POST /api/files", programs, s.addFile)
 	handle("DELETE /api/files/{id}", programs, s.removeFile)
@@ -281,6 +288,50 @@ func (s *Server) removePrinter(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	return reply(w, http.StatusOK, map[string]any{})
+}
+
+func (s *Server) stored(w http.ResponseWriter, r *http.Request) error {
+	files, err := s.fleet.Stored(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{"files": files})
+}
+
+// fetch copies a file from a printer into the library.
+func (s *Server) fetch(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Path string }
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	file, err := s.fleet.Fetch(r.Context(), r.PathValue("id"), in.Path, s.files)
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusCreated, file)
+}
+
+func (s *Server) print(w http.ResponseWriter, r *http.Request) error {
+	var in struct {
+		File  string
+		Plate int
+	}
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	if err := s.fleet.Print(r.Context(), r.PathValue("id"), in.File, in.Plate, s.files); err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+func (s *Server) act(action string) func(http.ResponseWriter, *http.Request) error {
+	return func(w http.ResponseWriter, r *http.Request) error {
+		if err := s.fleet.Act(r.Context(), r.PathValue("id"), action); err != nil {
+			return err
+		}
+		return reply(w, http.StatusOK, map[string]any{})
+	}
 }
 
 func (s *Server) listFiles(w http.ResponseWriter, _ *http.Request) error {

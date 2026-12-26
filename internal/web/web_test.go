@@ -18,19 +18,13 @@ import (
 	"github.com/agentic-software-engineers/print-station/internal/library"
 	"github.com/agentic-software-engineers/print-station/internal/library/librarytest"
 	"github.com/agentic-software-engineers/print-station/internal/printer"
+	"github.com/agentic-software-engineers/print-station/internal/printer/printertest"
 )
 
 const (
 	password   = "a long password"
 	accessCode = "12345678"
 )
-
-// fake is a printer that is always ready.
-type fake struct{}
-
-func (fake) Status() printer.Status                  { return printer.Status{State: printer.Idle} }
-func (fake) Picture(context.Context) ([]byte, error) { return []byte{0xff, 0xd8}, nil }
-func (fake) Close()                                  {}
 
 // makers know one printer, whose serial number is its address.
 var makers = map[string]fleet.Maker{"bambu": {
@@ -41,7 +35,9 @@ var makers = map[string]fleet.Maker{"bambu": {
 		}
 		return p.Host, nil
 	},
-	Connect: func(config.Printer) printer.Printer { return fake{} },
+	Connect: func(config.Printer) printer.Printer {
+		return printertest.New(map[string]string{"/vase.3mf": "no archive"})
+	},
 }}
 
 // page is a server with one visitor, who keeps the cookies.
@@ -230,6 +226,35 @@ func TestAProgramBringsAndTakesAwayFiles(t *testing.T) {
 	p.want("GET", "/api/files", "", 200, `"files":[]`)
 }
 
+func TestOnlyAPersonStartsAPrint(t *testing.T) {
+	p := open(t, t.TempDir())
+	p.setUp()
+	p.want("POST", "/api/printers", `{"type":"bambu","name":"Mini","host":"192.0.2.1","accessCode":"12345678"}`, 201, "")
+	token, hash := newToken()
+	if err := p.server.store.Update(func(c *config.Config) error { c.Token = hash; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	var file library.File
+	sliced := string(librarytest.Archive(t, map[string]string{"Metadata/plate_1.gcode": "G1 X1"}))
+	if err := json.Unmarshal([]byte(p.want("POST", "/api/files?name=a.3mf", sliced, 201, "")), &file); err != nil {
+		t.Fatal(err)
+	}
+	program := &page{t: t, server: p.server, handler: p.handler, cookies: map[string]string{}, token: token}
+	job := `{"file":"` + file.ID + `","plate":1}`
+
+	program.want("GET", "/api/printers/mini/files", "", 200, `"name":"vase"`)
+	program.want("POST", "/api/printers/mini/files", `{"path":"/vase.3mf"}`, 400, "file_not_sliced")
+	program.want("POST", "/api/printers/mini/print", job, 401, "sign_in")
+	program.want("POST", "/api/printers/mini/stop", "", 400, "printer_action")
+	p.want("POST", "/api/printers/mini/print", job, 200, "")
+	p.want("POST", "/api/printers/mini/print", job, 409, "printer_busy")
+	program.want("POST", "/api/printers/mini/pause", "", 200, "")
+	program.want("POST", "/api/printers/mini/resume", "", 401, "sign_in")
+	p.want("POST", "/api/printers/mini/resume", "", 200, "")
+	program.want("POST", "/api/printers/mini/stop", "", 200, "")
+	p.want("GET", "/api/printers/mini", "", 200, `"state":"failed"`)
+}
+
 func TestTheSettingsHoldNoPasswordAndNoToken(t *testing.T) {
 	home := t.TempDir()
 	p := open(t, home)
@@ -301,7 +326,7 @@ func TestEveryLanguageHasEveryText(t *testing.T) {
 	for _, m := range regexp.MustCompile(`say\("([^"]+)"`).FindAllStringSubmatch(string(script), -1) {
 		used = append(used, m[1])
 	}
-	for _, f := range []string{"web.go", "../fleet/fleet.go", "../printer/printer.go", "../library/library.go"} {
+	for _, f := range []string{"web.go", "../fleet/fleet.go", "../fleet/print.go", "../printer/printer.go", "../library/library.go"} {
 		source, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

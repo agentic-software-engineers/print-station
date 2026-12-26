@@ -15,7 +15,7 @@
   <b>One simple page for the 3D printers at home.</b>
 </p>
 
-Print Station runs in your home network and shows what your printers are doing, with a picture of their camera. It keeps your sliced files and shows each in 3D, layer by layer. Starting a print from the page is still to come. People open the page with one shared password. Programs use the same functions through an interface with a token.
+Print Station runs in your home network and shows what your printers are doing, with a picture of their camera. It keeps your sliced files, lists the ones on the printer, and shows each in 3D, layer by layer. A click starts the print, after a look at the bed. People open the page with one shared password. Programs use the same functions through an interface with a token.
 
 ## Start
 
@@ -29,9 +29,11 @@ The settings and your files are in `~/.config/print-station`, which only its own
 
 ## Printers
 
-| Company | Status | Camera |
-|---|---|---|
-| **Bambu Lab** (tested with the A1 mini) | yes | A1 and P1 series |
+| Company | Status | Camera | Files and printing |
+|---|---|---|---|
+| **Bambu Lab** | yes, tested with the A1 mini | A1 and P1 series | yes, needs a card in the printer |
+
+Print Station reaches a Bambu Lab printer on the ports 990, 2024, 6000 and 8883. Printers with newer firmware take a print only while their developer mode is on.
 
 ## Interface
 
@@ -46,7 +48,10 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/printers
 | `GET /api/printers` | every printer with its status |
 | `GET /api/printers/{id}` | one printer with its status |
 | `GET /api/printers/{id}/camera` | a picture of the camera, as a JPEG |
-
+| `GET /api/printers/{id}/files` | the sliced files on the storage of the printer |
+| `POST /api/printers/{id}/files` with `{"path":"/dragon.gcode.3mf"}` | the file, copied from the printer to Print Station |
+| `POST /api/printers/{id}/pause` | nothing, the print is paused |
+| `POST /api/printers/{id}/stop` | nothing, the print is over for good |
 | `GET /api/files` | every sliced file with its plates |
 | `POST /api/files?name=dragon.3mf` | the new file, whose content is the body of the request |
 | `DELETE /api/files/{id}` | nothing, the file is gone |
@@ -56,6 +61,8 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/printers
 ```sh
 curl -H "Authorization: Bearer $TOKEN" --data-binary @dragon.gcode.3mf "http://localhost:8080/api/files?name=dragon.gcode.3mf"
 ```
+
+A token starts no print and goes on with none. Only a person on the page can do that, since someone has to see that the bed is empty.
 
 ## Languages
 

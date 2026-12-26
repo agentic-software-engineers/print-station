@@ -87,7 +87,15 @@
         <progress max="100" value="0"></progress>
         <p class="finish"></p>
       </div>
-      <details>
+      <p class="failed error" role="alert" hidden></p>
+      <div class="actions row" hidden></div>
+      <details class="stored">
+        <summary data-text="stored"></summary>
+        <p class="error" role="alert" hidden></p>
+        <p class="hint" hidden></p>
+        <ul></ul>
+      </details>
+      <details class="facts">
         <summary data-text="details"></summary>
         <dl></dl>
       </details>
@@ -108,7 +116,24 @@
     <div id="view"></div>
     <label id="layers" hidden><span data-text="files.layers"></span><input type="range" min="1" max="1" value="1"></label>
     <p class="error" role="alert" hidden></p>
+    <label id="print-on" hidden><span data-text="print.on"></span><select></select></label>
+    <button id="print" class="main" data-text="print.go"></button>
+    <small id="print-not" hidden></small>
     <button id="remove-file"></button>
+  </dialog>
+
+  <dialog id="sure" aria-labelledby="sure-title">
+    <h2 id="sure-title" data-text="print.sure"></h2>
+    <figure>
+      <img data-alt="camera" alt="" hidden>
+      <figcaption></figcaption>
+    </figure>
+    <p id="sure-text"></p>
+    <p class="error" role="alert" hidden></p>
+    <div class="row">
+      <button id="sure-yes" class="main" data-text="print.yes"></button>
+      <button id="sure-no" class="quiet" data-text="cancel"></button>
+    </div>
   </dialog>
 
   <dialog id="settings" aria-labelledby="settings-title">
