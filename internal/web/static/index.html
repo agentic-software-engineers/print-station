@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Print Station</title>
   <link rel="icon" href="icon.svg">
+  <script src="look.js"></script>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
@@ -149,6 +150,14 @@
     <section>
       <h3 data-text="settings.language"></h3>
       <select id="language" data-label="settings.language"></select>
+    </section>
+    <section>
+      <h3 id="look-label" data-text="settings.look"></h3>
+      <div id="looks" class="row" role="group" aria-labelledby="look-label">
+        <button data-look="" data-text="settings.look.auto"></button>
+        <button data-look="light" data-text="settings.look.light"></button>
+        <button data-look="dark" data-text="settings.look.dark"></button>
+      </div>
     </section>
     <section>
       <h3 data-text="settings.printers"></h3>

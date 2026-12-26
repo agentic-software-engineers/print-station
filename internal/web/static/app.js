@@ -51,6 +51,24 @@ for (const select of [$("#language"), $("#language-top")]) {
   });
 }
 
+// Look
+
+function drawLooks() {
+  const chosen = localStorage.getItem("look") ?? "";
+  for (const button of $("#looks").children) button.setAttribute("aria-pressed", String(button.dataset.look === chosen));
+}
+
+for (const button of $("#looks").children) {
+  button.addEventListener("click", () => {
+    const { look } = button.dataset;
+    if (look) localStorage.setItem("look", look);
+    else localStorage.removeItem("look");
+    document.documentElement.style.colorScheme = look;
+    drawLooks();
+  });
+}
+drawLooks();
+
 // Printers
 
 function finishText(finishAt) {
