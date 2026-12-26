@@ -7,7 +7,7 @@
   "setup.title": "Welcome!",
   "setup.text": "Choose a password for your printers.",
   "setup.code": "Setup code",
-  "setup.code.help": "You find it where Print Station was started.",
+  "setup.code.help": "It is in the terminal where you started “print-station serve”, behind “The setup code is”.",
   "setup.password": "New password",
   "setup.password.help": "At least 8 characters.",
   "setup.go": "Continue",

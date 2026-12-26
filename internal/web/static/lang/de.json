@@ -7,7 +7,7 @@
   "setup.title": "Willkommen!",
   "setup.text": "Lege ein Passwort für eure Drucker fest.",
   "setup.code": "Einrichtungscode",
-  "setup.code.help": "Er steht dort, wo Print Station gestartet wurde.",
+  "setup.code.help": "Er steht im Terminal, in dem du „print-station serve“ gestartet hast, hinter „The setup code is“.",
   "setup.password": "Neues Passwort",
   "setup.password.help": "Mindestens 8 Zeichen.",
   "setup.go": "Weiter",
