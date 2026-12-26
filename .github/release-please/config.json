@@ -1,7 +1,9 @@
 {
   "$schema": "https://raw.githubusercontent.com/googleapis/release-please/v17.12.1/schemas/config.json",
   "release-type": "simple",
-  "initial-version": "0.1.0",
+  "initial-version": "1.0.0",
+  "draft": true,
+  "force-tag-creation": true,
   "include-v-in-tag": true,
   "include-v-in-release-name": true,
   "include-component-in-tag": false,

@@ -1,0 +1,41 @@
+# yaml-language-server: $schema=https://goreleaser.com/static/schema.json
+# Builds the program for every release and attaches it to the draft release-please made, together with the installer.
+version: 2
+
+builds:
+  - id: print-station
+    main: ./cmd/print-station
+    binary: print-station
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w -X main.version={{ .Version }}
+
+archives:
+  - formats: [binary]
+    name_template: "print-station-{{ .Os }}-{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+  extra_files:
+    - glob: ./install.sh
+
+# The notes are the ones of release-please.
+changelog:
+  disable: true
+
+release:
+  mode: keep-existing
+  name_template: "{{ .Tag }}"
+  # The workflow publishes the draft once every file is in place.
+  draft: true
+  use_existing_draft: true
+  extra_files:
+    - glob: ./install.sh

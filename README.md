@@ -17,15 +17,36 @@
 
 Print Station runs in your home network and shows what your printers are doing, with a picture of their camera. It keeps your sliced files, lists the ones on the printer, and shows each in 3D, layer by layer. A click starts the print, after a look at the bed. People open the page with one shared password. Programs use the same functions through an interface with a token.
 
-## Start
+## Install
+
+On a computer with Linux that is always on, such as a small server or a Raspberry Pi with a 64-bit system:
 
 ```sh
-go run ./cmd/print-station serve
+curl -fsSL https://github.com/agentic-software-engineers/print-station/releases/latest/download/install.sh | sh
 ```
 
-Open the address it prints, from any device in your home network, and follow the page. It asks for the setup code from the terminal, a new password, and the IP address and access code of your printer.
+It checks the download, puts the program into `~/.local/bin`, and asks whether Print Station should run as a service. A service runs in the background and starts by itself with the computer, also while nobody is signed in. For that, it asks for the password of `sudo` once. Then open the address it prints, from any device in your home network. The page asks for the setup code that is printed too, a new password, and the IP address and access code of your printer.
 
-The settings and your files are in `~/.config/print-station`, which only its owner can read. `PRINT_STATION_HOME` names another folder. Keep the page inside your home network: it speaks plain HTTP.
+The options go behind the command, for example `| sh -s -- --service --port 9000`:
+
+| Option | Effect |
+|---|---|
+| `--service` | installs the service without asking |
+| `--no-service` | installs only the program, which `print-station serve` starts |
+| `--port 9000` | the port of the service, 8080 without it |
+| `--version 1.0.0` | installs this version instead of the latest |
+
+| Command | Effect |
+|---|---|
+| `print-station service status` | shows whether the service runs, the address, and the setup code until the setup is done |
+| `print-station service install` | installs the service later, or gives it another port with `--port` |
+| `print-station service remove` | removes the service and keeps the program |
+| `print-station uninstall` | removes the service and the program |
+| `journalctl --user -u print-station` | shows what the service says |
+
+The settings and your files are in `~/.config/print-station`, which only its owner can read. They stay when you install another version or remove the program. `PRINT_STATION_HOME` names another folder. Keep the page inside your home network: it speaks plain HTTP.
+
+To run it from the source instead, use `go run ./cmd/print-station serve`.
 
 ## Printers
 
