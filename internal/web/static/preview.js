@@ -1,8 +1,9 @@
 // The view of a print in 3D, made of the lines the printer will lay down.
 
 import {
-  Box3, BoxGeometry, Color, CylinderGeometry, DirectionalLight, HemisphereLight, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial,
-  OrbitControls, PerspectiveCamera, PlaneGeometry, Quaternion, Scene, Vector3, WebGLRenderer,
+  Box3, BoxGeometry, BufferGeometry, Color, CylinderGeometry, DirectionalLight, Float32BufferAttribute, HemisphereLight,
+  InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshLambertMaterial, OrbitControls, PerspectiveCamera,
+  PlaneGeometry, Quaternion, Scene, Vector3, WebGLRenderer,
 } from "./lib/three.js";
 
 // The parts of a line, the way the worker writes them.
@@ -71,6 +72,33 @@ function visible(colour) {
   return shown.setHSL(hsl.h, hsl.s, Math.max(hsl.l, 0.03));
 }
 
+// buildGrid makes a floor of squares, one centimetre each, that fades out with the distance from its middle.
+function buildGrid(middle, radius) {
+  const square = 10;
+  const pieces = 24;
+  const [points, colours] = [[], []];
+  const colour = new Color(0x7d9ba5);
+  const [left, front] = [middle.x, middle.y].map((at) => Math.round(at / square) * square);
+  const add = (x, y) => {
+    points.push(left + x, front + y, -0.1);
+    colours.push(colour.r, colour.g, colour.b, Math.max(0, 1 - Math.hypot(x, y) / radius) ** 1.5);
+  };
+  const count = Math.ceil(radius / square);
+  for (let line = -count; line <= count; line++) {
+    for (let piece = -pieces; piece < pieces; piece++) {
+      const [from, to] = [(piece / pieces) * radius, ((piece + 1) / pieces) * radius];
+      add(line * square, from);
+      add(line * square, to);
+      add(from, line * square);
+      add(to, line * square);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(points, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colours, 4));
+  return new LineSegments(geometry, new LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }));
+}
+
 // openPreview draws the print at a path into a box of the page. It ends with the signal.
 export async function openPreview(place, path, signal) {
   const model = await load(path, signal);
@@ -85,7 +113,7 @@ export async function openPreview(place, path, signal) {
 
   const middle = box.getCenter(new Vector3());
   const reach = Math.max(box.getSize(new Vector3()).length(), 10);
-  const bed = new Mesh(new PlaneGeometry(), new MeshLambertMaterial({ color: 0x56636a, transparent: true, opacity: 0.35 }));
+  const bed = new Mesh(new PlaneGeometry(), new MeshLambertMaterial({ color: 0x56636a, transparent: true, opacity: 0.22, depthWrite: false }));
   const coin = new Mesh(new CylinderGeometry(COIN.across / 2, COIN.across / 2, COIN.thick, 64), new MeshLambertMaterial({ color: 0xd9b44a }));
   coin.rotation.x = Math.PI / 2;
   coin.position.set(middle.x, box.min.y - COIN.across / 2 - 6, COIN.thick / 2);
@@ -99,7 +127,8 @@ export async function openPreview(place, path, signal) {
     return size.length();
   };
   layBed();
-  scene.add(bed, coin);
+  const grid = buildGrid(middle, Math.max(reach * 2.5, 120));
+  scene.add(grid, bed, coin);
 
   const camera = new PerspectiveCamera(35, 1, reach / 100, reach * 20);
   camera.up.set(0, 0, 1);
@@ -155,7 +184,7 @@ export async function openPreview(place, path, signal) {
     pause();
     resize.disconnect();
     controls.dispose();
-    for (const part of [mesh, bed, coin]) {
+    for (const part of [mesh, bed, coin, grid]) {
       part.geometry.dispose();
       part.material.dispose();
     }

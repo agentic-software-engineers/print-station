@@ -163,7 +163,7 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #plates { flex-wrap: wrap; }
 #looks { flex-wrap: wrap; }
 :is(#plates, #looks) [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-#view { height: min(52dvh, 460px); border-radius: 16px; overflow: hidden; background: var(--page); display: grid; place-items: center; color: var(--soft); }
+#view { height: min(52dvh, 460px); border-radius: 16px; overflow: hidden; background: radial-gradient(circle at 50% 45%, light-dark(#ffffff, #33464e), light-dark(#e3eef0, #182125)); display: grid; place-items: center; color: var(--soft); }
 #stage { position: relative; min-height: 0; }
 #full { position: absolute; top: 10px; right: 10px; background: var(--card); }
 #layers { display: flex; align-items: center; gap: 14px; }
