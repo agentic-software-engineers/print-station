@@ -5,7 +5,7 @@
   "close": "Close",
   "cancel": "Never mind",
   "setup.title": "Welcome!",
-  "setup.text": "Choose a password for your printers. Everyone in the family uses the same one.",
+  "setup.text": "Choose a password for your printers.",
   "setup.code": "Setup code",
   "setup.code.help": "You find it where Print Station was started.",
   "setup.password": "New password",

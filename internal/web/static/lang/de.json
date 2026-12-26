@@ -5,7 +5,7 @@
   "close": "Schließen",
   "cancel": "Doch nicht",
   "setup.title": "Willkommen!",
-  "setup.text": "Lege ein Passwort für eure Drucker fest. Alle in der Familie benutzen dasselbe.",
+  "setup.text": "Lege ein Passwort für eure Drucker fest.",
   "setup.code": "Einrichtungscode",
   "setup.code.help": "Er steht dort, wo Print Station gestartet wurde.",
   "setup.password": "Neues Passwort",
