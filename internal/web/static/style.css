@@ -27,6 +27,11 @@ header, main, #tabs { width: min(100% - 32px, 1120px); margin-inline: auto; }
 [data-page="form"] :is(header, main) { max-width: 520px; }
 header { display: flex; align-items: center; gap: 12px; padding: 20px 0; }
 header h1 { flex: 1; font-size: 1.15rem; margin: 0; }
+/* On a phone, the button of an update takes the place of the name. The logo stays. */
+@media (max-width: 480px) {
+  header:has(#open-update:not([hidden])) h1 { visibility: hidden; min-width: 0; height: 1.5em; overflow: hidden; }
+  header:has(#open-update:not([hidden])) button { padding-inline: 10px; }
+}
 main { padding-bottom: 48px; }
 
 #tabs { display: flex; gap: 8px; overflow-x: auto; margin-bottom: 20px; padding: 4px; }
@@ -84,6 +89,7 @@ button { padding: 8px 18px; font-weight: 600; cursor: pointer; }
 button:hover { border-color: var(--accent); }
 button:disabled { opacity: .6; cursor: default; }
 button.main:hover { filter: brightness(1.06); }
+#open-update { border-color: var(--accent); color: var(--accent); }
 button.main { flex: 1; min-height: 58px; background: var(--tide); border: 0; color: #0d0f0f; font-size: 1.1rem; }
 button.quiet { border-color: transparent; color: var(--accent); }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }

@@ -269,3 +269,33 @@ func TestAConnectedPrinterIsNotAskedAgain(t *testing.T) {
 		t.Errorf("a printer that is away gives %v, want %v", err, printer.ErrUnreachable)
 	}
 }
+
+func TestAnUpdateAndACopyKeepOutOfEachOthersWay(t *testing.T) {
+	p := printertest.New(map[string]string{})
+	f, files := station(t, p)
+	id := add(t, files, "Vase.gcode.3mf", sliced(t))
+
+	release, err := f.Hold()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Print(t.Context(), "mini", id, 1, files); !errors.Is(err, ErrUpdate) {
+		t.Errorf("a print during an update gives %v, want %v", err, ErrUpdate)
+	}
+	release()
+
+	// A print holds this lock for as long as it copies.
+	f.sending.RLock()
+	if _, err := f.Hold(); !errors.Is(err, ErrSending) {
+		t.Errorf("an update during a copy gives %v, want %v", err, ErrSending)
+	}
+	f.sending.RUnlock()
+
+	// Once printing, the printer needs nothing from here.
+	if err := f.Print(t.Context(), "mini", id, 1, files); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Hold(); err != nil {
+		t.Errorf("an update during a print gives %v", err)
+	}
+}

@@ -16,6 +16,7 @@ import (
 	"github.com/agentic-software-engineers/print-station/internal/config"
 	"github.com/agentic-software-engineers/print-station/internal/fleet"
 	"github.com/agentic-software-engineers/print-station/internal/library"
+	"github.com/agentic-software-engineers/print-station/internal/update"
 	"github.com/agentic-software-engineers/print-station/internal/web"
 )
 
@@ -42,21 +43,29 @@ func newServe(version string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			return serve(cmd.Context(), cmd.OutOrStdout(), listener, home, store, version)
+			updates := update.New(version)
+			err = serve(cmd.Context(), cmd.OutOrStdout(), listener, home, store, updates)
+			if errors.Is(err, errRestart) {
+				return updates.Restart()
+			}
+			return err
 		},
 	}
 	cmd.Flags().IntVar(&port, "port", config.DefaultPort, "the port of the web page, instead of the one in the settings")
 	return cmd
 }
 
-// serve answers requests until the context ends.
-func serve(ctx context.Context, out io.Writer, listener net.Listener, home string, store *config.Store, version string) error {
+// errRestart is how serve ends when an update lies in place.
+var errRestart = errors.New("restart")
+
+// serve answers requests until the context ends or an update needs a new start.
+func serve(ctx context.Context, out io.Writer, listener net.Listener, home string, store *config.Store, updates *update.Updater) error {
 	printers, err := fleet.Open(store, fleet.Makers)
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
 	defer printers.Close()
-	page, err := web.New(store, printers, library.Open(filepath.Join(home, "files")), version)
+	page, err := web.New(store, printers, library.Open(filepath.Join(home, "files")), updates)
 	if err != nil {
 		return errors.Join(err, listener.Close())
 	}
@@ -71,17 +80,39 @@ func serve(ctx context.Context, out io.Writer, listener net.Listener, home strin
 	if code := page.SetupCode(); code != "" {
 		sayCode(out, code)
 	}
+	go lookForUpdate(ctx, updates)
 	ended := make(chan error, 1)
 	go func() { ended <- server.Serve(listener) }()
+	var last error
 	select {
 	case err := <-ended:
 		return err
+	case <-page.Restart():
+		last = errRestart
 	case <-ctx.Done():
 	}
 	// Requests in progress get a moment to end.
 	closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	return server.Shutdown(closing)
+	if err := server.Shutdown(closing); err != nil && last == nil {
+		return err
+	}
+	return last
+}
+
+// lookForUpdate asks once for a newer version. The network may come up after Print Station, so it tries a few times
+// until there is an answer.
+func lookForUpdate(ctx context.Context, updates *update.Updater) {
+	for range 5 {
+		if err := updates.Check(ctx); !errors.Is(err, update.ErrAsk) {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Minute):
+		}
+	}
 }
 
 // ownHost is the address other devices at home reach this one at, or localhost without a network.

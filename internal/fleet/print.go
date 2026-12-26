@@ -25,6 +25,10 @@ var (
 	ErrModel = fault.New(fault.ErrInvalid, "file_model", "the file is sliced for another model of printer")
 	ErrPlate = fault.New(fault.ErrNotExist, "file_plate", "the file has no such plate")
 	ErrDoing = fault.New(fault.ErrInvalid, "printer_action", "the printer cannot do this right now")
+	// ErrSending is the error of an update while a file is on its way to a printer.
+	ErrSending = fault.New(fault.ErrExists, "update_sending", "a file is on its way to a printer")
+	// ErrUpdate is the error of a print during an update.
+	ErrUpdate = fault.New(fault.ErrExists, "update_runs", "Print Station is being updated")
 )
 
 func (f *Fleet) get(id string) (printer.Printer, error) {
@@ -143,6 +147,10 @@ func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *
 	if err := fits(file, plate, p.Model()); err != nil {
 		return err
 	}
+	if !f.sending.TryRLock() {
+		return ErrUpdate
+	}
+	defer f.sending.RUnlock()
 	// Only one print at a time gets past here, and it looks at the state itself.
 	lock := f.starting(p)
 	if !lock.TryLock() {
@@ -164,6 +172,15 @@ func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *
 		return err
 	}
 	return p.Start(ctx, printer.Job{Path: at, Name: file.Name, Plate: plate})
+}
+
+// Hold keeps new prints from starting until the given function is called. It fails while a file is on its way to a
+// printer. Prints that run already go on in their printers.
+func (f *Fleet) Hold() (release func(), err error) {
+	if !f.sending.TryLock() {
+		return nil, ErrSending
+	}
+	return f.sending.Unlock, nil
 }
 
 func fits(file library.File, number int, model string) error {

@@ -5,6 +5,7 @@ import { $, ask, askTwice, attempt, onSignedOut, say, show, translate, useTexts,
 import { drawFiles, loadFiles } from "./files.js";
 import { preferPrinter, usePrinters } from "./print.js";
 import { openStorage } from "./storage.js";
+import { drawUpdate, hideUpdate, loadUpdate } from "./update.js";
 
 let state = { languages: [], makers: [] };
 let printers = [];
@@ -34,6 +35,7 @@ async function speak(code) {
   $("#makers").replaceChildren(...state.makers.map(({ type, name }) => new Option(name, type)));
   drawMakerHint();
   $("#version").textContent = say("settings.version", { version: state.version });
+  drawUpdate();
   draw();
   drawList();
   usePrinters(printers);
@@ -341,11 +343,16 @@ $("#add-cancel").addEventListener("click", () => {
   adding = false;
   draw();
 });
-$("#open-settings").addEventListener("click", () => {
+function openSettings() {
   drawList();
   show($("#settings > .error"));
   $("#settings").showModal();
   attempt($("#settings > .error"), loadToken);
+}
+$("#open-settings").addEventListener("click", openSettings);
+$("#open-update").addEventListener("click", () => {
+  openSettings();
+  $("#update").scrollIntoView();
 });
 $("#close-settings").addEventListener("click", () => $("#settings").close());
 $("#settings").addEventListener("close", () => {
@@ -397,7 +404,10 @@ $("#logout").addEventListener("click", () => attempt($("#settings > .error"), as
 // refresh asks who this device is to the server.
 async function refresh() {
   state = await (await fetch("api/state")).json();
-  if (!state.signedIn) {
+  if (state.signedIn) {
+    await loadUpdate(state.version).catch(() => {});
+  } else {
+    hideUpdate();
     printers = [];
     $("#settings").close();
     $("#look").close();
