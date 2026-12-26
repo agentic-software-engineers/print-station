@@ -79,10 +79,6 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/printers
 | `GET /api/files/{id}/plates/{plate}/picture` | the picture of a plate, as a PNG |
 | `GET /api/files/{id}/plates/{plate}/gcode` | the paths of a plate, as G-code |
 
-```sh
-curl -H "Authorization: Bearer $TOKEN" --data-binary @dragon.gcode.3mf "http://localhost:8080/api/files?name=dragon.gcode.3mf"
-```
-
 ## Languages
 
 Every file in `internal/web/static/lang` is a language of the page. To add one, copy `en.json`, name it after the code of the language, and translate the texts.
