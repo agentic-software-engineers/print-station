@@ -80,6 +80,8 @@ type Fleet struct {
 	open map[string]printer.Printer
 	// starts holds a lock for every connection that a print was started on.
 	starts sync.Map
+	// sending is held by every print while it is brought to its printer, and wholly by an update.
+	sending sync.RWMutex
 }
 
 // Open connects to every printer of the settings.

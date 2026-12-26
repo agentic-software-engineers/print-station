@@ -111,6 +111,13 @@
   "settings.token.remove.sure": "Really delete",
   "settings.token.once": "Copy the token now. It is shown only this once.",
   "settings.logout": "Sign this device out",
+  "update": "Update",
+  "update.current": "Version {version} is running.",
+  "update.newest": "Version {version} is the newest.",
+  "update.newer": "Version {newer} is here. Version {version} is running. Prints go on during the update.",
+  "update.go": "Update now",
+  "update.check": "Look for updates",
+  "update.wait": "Print Station is being updated and starts again. This takes a moment.",
   "settings.version": "Version {version}",
   "settings.licenses": "Licenses",
   "error.sign_in": "Please sign in again.",
@@ -143,5 +150,13 @@
   "error.printer_developer": "The printer takes no commands from here. Turn on its developer mode.",
   "error.printer_action": "This does not work right now. The printer is doing something else by now.",
   "error.file_model": "This file was made for another model of printer.",
-  "error.file_plate": "The file has no such plate."
+  "error.file_plate": "The file has no such plate.",
+  "error.update_source": "This version is no release and cannot update itself.",
+  "error.update_ask": "GitHub does not answer right now. Try again later.",
+  "error.update_none": "There is no newer version.",
+  "error.update_folder": "Print Station may not change its own folder. Install the new version on the server.",
+  "error.update_broken": "The new version is damaged or does not run here. Nothing was changed.",
+  "error.update_sending": "A file is being copied to a printer right now. Wait a moment.",
+  "error.update_runs": "Print Station is being updated. Try again in a moment.",
+  "error.update_late": "Print Station does not come back. Load the page again or take a look at the server."
 }

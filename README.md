@@ -15,7 +15,7 @@
   <b>Open the page. Pick the file. Get the print.</b>
 </p>
 
-Print Station is one simple page for the 3D printers at home. It runs in your home network and shows what they are doing, with a picture of their camera. It keeps your sliced files, lists the ones on the printer, and shows each in 3D, layer by layer. A click starts the print, after a look at the bed. People open the page with one shared password. Programs use the same functions through an interface with a token.
+Print Station is one simple page for the 3D printers at home. It runs in your home network and shows what they are doing, with a picture of their camera. It keeps your sliced files, lists the ones on the printer, and shows each in 3D, layer by layer. A click starts the print, after a look at the bed. People open the page with one shared password. Programs use an interface with a token.
 
 ## Install
 
@@ -26,6 +26,8 @@ curl -fsSL https://github.com/agentic-software-engineers/print-station/releases/
 ```
 
 It checks the download, puts the program into `~/.local/bin`, and asks whether Print Station should run as a service. A service runs in the background and starts by itself with the computer, also while nobody is signed in. For that, it asks for the password of `sudo` once. Then open the address it prints, from any device in your home network. The page asks for the setup code that is printed too, a new password, and the IP address and access code of your printer.
+
+When it starts, Print Station asks GitHub once whether there is a newer version. The page then shows a button beside the settings, and a click there installs it. Prints go on during an update.
 
 The options go behind the command, for example `| sh -s -- --service --port 9000`:
 

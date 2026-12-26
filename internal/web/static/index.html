@@ -13,6 +13,7 @@
   <header>
     <img src="mark.svg" alt="" width="40" height="40">
     <h1 data-text="title"></h1>
+    <button id="open-update" data-text="update" hidden></button>
     <button id="open-settings" class="quiet" data-text="settings" hidden></button>
     <select id="language-top" data-label="settings.language"></select>
   </header>
@@ -207,6 +208,15 @@
         <button id="new-token"></button>
         <button id="remove-token" hidden></button>
       </div>
+    </section>
+    <section id="update">
+      <h3 data-text="update"></h3>
+      <p id="update-state" role="status"></p>
+      <div class="row">
+        <button id="update-go" class="main" data-text="update.go" hidden></button>
+        <button id="update-check" data-text="update.check"></button>
+      </div>
+      <p id="update-error" class="error" role="alert" hidden></p>
     </section>
     <section>
       <button id="logout" data-text="settings.logout"></button>

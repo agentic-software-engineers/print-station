@@ -19,6 +19,7 @@ import (
 	"github.com/agentic-software-engineers/print-station/internal/library/librarytest"
 	"github.com/agentic-software-engineers/print-station/internal/printer"
 	"github.com/agentic-software-engineers/print-station/internal/printer/printertest"
+	"github.com/agentic-software-engineers/print-station/internal/update"
 )
 
 const (
@@ -60,7 +61,7 @@ func open(t *testing.T, home string) *page {
 		t.Fatal(err)
 	}
 	t.Cleanup(printers.Close)
-	server, err := New(store, printers, library.Open(home+"/files"), "dev")
+	server, err := New(store, printers, library.Open(home+"/files"), update.New("dev"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -288,6 +289,23 @@ func TestTheSettingsHoldNoPasswordAndNoToken(t *testing.T) {
 	}
 }
 
+func TestOnlyAPersonUpdates(t *testing.T) {
+	p := open(t, t.TempDir())
+	p.want("GET", "/api/update", "", 401, "sign_in")
+	p.want("POST", "/api/update", "", 401, "sign_in")
+	p.setUp()
+
+	p.want("GET", "/api/update", "", 200, `"newer":""`)
+	p.want("POST", "/api/update/check", "", 503, "update_source")
+	p.want("POST", "/api/update", "", 404, "update_none")
+
+	release, err := p.server.fleet.Hold()
+	if err != nil {
+		t.Fatalf("a failed update still holds the prints: %v", err)
+	}
+	release()
+}
+
 func TestEveryoneReadsTheLicenses(t *testing.T) {
 	p := open(t, t.TempDir())
 
@@ -357,7 +375,7 @@ func TestEveryLanguageHasEveryText(t *testing.T) {
 	for _, m := range regexp.MustCompile(`say\("([^"]+)"`).FindAllStringSubmatch(string(script), -1) {
 		used = append(used, m[1])
 	}
-	for _, f := range []string{"web.go", "../fleet/fleet.go", "../fleet/print.go", "../printer/printer.go", "../library/library.go"} {
+	for _, f := range []string{"web.go", "../fleet/fleet.go", "../fleet/print.go", "../printer/printer.go", "../library/library.go", "../update/update.go"} {
 		source, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

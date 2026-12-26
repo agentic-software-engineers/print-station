@@ -22,6 +22,7 @@ import (
 	"github.com/agentic-software-engineers/print-station/internal/fault"
 	"github.com/agentic-software-engineers/print-station/internal/fleet"
 	"github.com/agentic-software-engineers/print-station/internal/library"
+	"github.com/agentic-software-engineers/print-station/internal/update"
 )
 
 //go:embed static
@@ -52,21 +53,22 @@ type Server struct {
 	store     *config.Store
 	fleet     *fleet.Fleet
 	files     *library.Library
-	version   string
+	updates   *update.Updater
+	restart   chan struct{}
 	setupCode string
 	languages []Language
 	guard     guard
 }
 
 // New is a server over the settings, the printers and the files.
-func New(store *config.Store, printers *fleet.Fleet, files *library.Library, version string) (*Server, error) {
+func New(store *config.Store, printers *fleet.Fleet, files *library.Library, updates *update.Updater) (*Server, error) {
 	languages, err := readLanguages(static)
 	if err != nil {
 		return nil, err
 	}
 	return &Server{
-		store: store, fleet: printers, files: files, version: version, setupCode: rand.Text()[:8], languages: languages,
-		guard: guard{misses: map[string]miss{}},
+		store: store, fleet: printers, files: files, updates: updates, restart: make(chan struct{}, 1),
+		setupCode: rand.Text()[:8], languages: languages, guard: guard{misses: map[string]miss{}},
 	}, nil
 }
 
@@ -133,6 +135,9 @@ func (s *Server) Handler() http.Handler {
 	handle("POST /api/setup", everyone, s.setup)
 	handle("POST /api/login", everyone, s.login)
 	handle("POST /api/logout", everyone, s.logout)
+	handle("GET /api/update", people, s.newer)
+	handle("POST /api/update/check", people, s.checkUpdate)
+	handle("POST /api/update", people, s.update)
 	handle("GET /api/token", people, s.tokenState)
 	handle("POST /api/token", people, s.renewToken)
 	handle("DELETE /api/token", people, s.removeToken)
@@ -185,7 +190,7 @@ func licenses(w http.ResponseWriter, _ *http.Request) error {
 func (s *Server) state(w http.ResponseWriter, r *http.Request) error {
 	c := s.store.Get()
 	return reply(w, http.StatusOK, map[string]any{
-		"ready": c.Password != "", "signedIn": signedIn(r, c), "languages": s.languages, "makers": s.fleet.Makers(), "version": s.version,
+		"ready": c.Password != "", "signedIn": signedIn(r, c), "languages": s.languages, "makers": s.fleet.Makers(), "version": s.updates.Version(),
 	})
 }
 

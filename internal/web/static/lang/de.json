@@ -111,6 +111,13 @@
   "settings.token.remove.sure": "Wirklich löschen",
   "settings.token.once": "Kopiere das Token jetzt. Es wird nur dieses eine Mal angezeigt.",
   "settings.logout": "Dieses Gerät abmelden",
+  "update": "Update",
+  "update.current": "Version {version} läuft.",
+  "update.newest": "Version {version} ist die neueste.",
+  "update.newer": "Version {newer} ist da. Es läuft Version {version}. Laufende Drucke gehen beim Update weiter.",
+  "update.go": "Jetzt aktualisieren",
+  "update.check": "Nach Updates suchen",
+  "update.wait": "Print Station wird aktualisiert und startet neu. Das dauert einen Moment.",
   "settings.version": "Version {version}",
   "settings.licenses": "Lizenzen",
   "error.sign_in": "Bitte melde dich neu an.",
@@ -143,5 +150,13 @@
   "error.printer_developer": "Der Drucker nimmt von hier keine Befehle an. Schalte an ihm den Entwicklermodus ein.",
   "error.printer_action": "Das geht gerade nicht. Der Drucker macht inzwischen etwas anderes.",
   "error.file_model": "Diese Datei wurde für ein anderes Druckermodell erstellt.",
-  "error.file_plate": "Diese Platte gibt es in der Datei nicht."
+  "error.file_plate": "Diese Platte gibt es in der Datei nicht.",
+  "error.update_source": "Diese Version ist kein Release und kann sich nicht selbst aktualisieren.",
+  "error.update_ask": "GitHub antwortet gerade nicht. Versuche es später noch einmal.",
+  "error.update_none": "Es gibt keine neuere Version.",
+  "error.update_folder": "Print Station darf seinen eigenen Ordner nicht ändern. Installiere die neue Version auf dem Server.",
+  "error.update_broken": "Die neue Version ist beschädigt oder läuft hier nicht. Es wurde nichts geändert.",
+  "error.update_sending": "Gerade wird eine Datei zu einem Drucker kopiert. Warte damit einen Moment.",
+  "error.update_runs": "Print Station wird gerade aktualisiert. Versuche es gleich noch einmal.",
+  "error.update_late": "Print Station meldet sich nicht zurück. Lade die Seite neu oder sieh auf dem Server nach."
 }
