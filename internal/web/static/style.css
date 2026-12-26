@@ -137,7 +137,7 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #bring input { position: absolute; inset: 0; opacity: 0; height: 100%; cursor: pointer; }
 
 #look { width: min(100% - 24px, 760px); }
-#look[open] { display: grid; gap: 16px; }
+#look[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 #look h2 { overflow-wrap: anywhere; min-width: 0; }
 #remove-file { justify-self: start; }
 #print { width: 100%; }
@@ -164,6 +164,23 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #looks { flex-wrap: wrap; }
 :is(#plates, #looks) [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 #view { height: min(52dvh, 460px); border-radius: 16px; overflow: hidden; background: var(--page); display: grid; place-items: center; color: var(--soft); }
-#view canvas { touch-action: none; cursor: grab; }
+#stage { position: relative; min-height: 0; }
+#full { position: absolute; top: 10px; right: 10px; background: var(--card); }
+#layers { display: flex; align-items: center; gap: 14px; }
+#layers label { flex: 1; min-width: 0; }
+#play .go { fill: currentColor; }
+#play[aria-pressed="true"] .go, #play[aria-pressed="false"] .halt { display: none; }
+#extras { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+#legend { display: flex; flex-wrap: wrap; gap: 6px 16px; width: auto; }
+#legend li { padding: 0; gap: 8px; }
+#legend i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--soft); }
+#coin { min-height: 44px; }
+#coin[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#look.full { width: 100%; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; padding: 12px; grid-template-rows: minmax(0, 1fr) auto; }
+#look.full > :not(#stage, #layers) { display: none; }
+#look.full #view { height: 100%; }
+/* The canvas has a size of its own, which must not keep the view from shrinking. */
+#view { position: relative; }
+#view canvas { position: absolute; inset: 0; touch-action: none; cursor: grab; }
 #view img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
 input[type="range"] { padding: 0; border: 0; background: transparent; accent-color: var(--accent); }

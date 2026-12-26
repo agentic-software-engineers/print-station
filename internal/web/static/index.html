@@ -116,8 +116,18 @@
     </div>
     <p id="facts"></p>
     <div id="plates" class="row" hidden></div>
-    <div id="view"></div>
-    <label id="layers" hidden><span data-text="files.layers"></span><input type="range" min="1" max="1" value="1"></label>
+    <div id="stage">
+      <div id="view"></div>
+      <button id="full" class="icon" data-label="files.full" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    </div>
+    <div id="layers" hidden>
+      <button id="play" class="icon" data-label="files.play" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="go" d="M8 5v14l11-7z"/><path class="halt" d="M9 5v14M15 5v14"/></svg></button>
+      <label><span data-text="files.layers"></span><input type="range" min="1" max="1" value="1"></label>
+    </div>
+    <div id="extras" hidden>
+      <ul id="legend"></ul>
+      <button id="coin" aria-pressed="false" data-text="files.coin"></button>
+    </div>
     <p class="error" role="alert" hidden></p>
     <label id="print-on" hidden><span data-text="print.on"></span><select></select></label>
     <button id="print" class="main" data-text="print.go"></button>

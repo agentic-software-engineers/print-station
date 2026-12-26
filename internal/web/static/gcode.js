@@ -1,7 +1,9 @@
 // A worker that reads G-code and gives the lines of plastic in it: where each begins and ends, and how thick it is.
 
-// Every line of plastic takes this many numbers: x, y and z of both ends, its width and its height.
-const PARTS = 8;
+// Every line of plastic takes this many numbers: x, y and z of both ends, its width, its height, and the
+// number of its filament, or REMOVED for what comes off after the print.
+const PARTS = 9;
+const REMOVED = -1;
 // Above this count only what can be seen from outside is kept.
 const LIMIT = 400_000;
 const INSIDE = /infill|inner wall|internal/i;
@@ -33,6 +35,10 @@ export function read(text, outsideOnly = false) {
   let height = 0.2;
   // Before the first feature the printer only cleans its nozzle.
   let printing = false;
+  let removed = false;
+  let filament = 0;
+  // What the file says about its filaments, by their numbers.
+  const about = { colour: [], type: [] };
   let start = 0;
 
   while (start < text.length) {
@@ -43,14 +49,23 @@ export function read(text, outsideOnly = false) {
 
     if (line[0] === ";") {
       const [, name, value] = /^;\s*([A-Z_ ]+?)\s*(?::\s*(.*))?$/.exec(line) ?? [];
-      if (name === "FEATURE" || name === "TYPE") printing = !/custom|skirt|brim|prime|flush/i.test(value) && !(outsideOnly && INSIDE.test(value));
+      if (name === "FEATURE" || name === "TYPE") {
+        printing = !/custom|skirt|prime|flush/i.test(value) && !(outsideOnly && INSIDE.test(value));
+        removed = /support|brim|raft/i.test(value);
+      }
       else if (name === "LINE_WIDTH" || name === "WIDTH") width = Number(value) || width;
       else if (name === "LAYER_HEIGHT" || name === "HEIGHT") height = Number(value) || height;
       else if (name === "CHANGE_LAYER" || name === "LAYER_CHANGE") {
         if (lines.count > (ends.at(-1) ?? 0)) ends.push(lines.count);
+      } else {
+        const [, key, list] = /^;\s*filament_(colour|type)\s*=\s*(.*)$/.exec(line) ?? [];
+        if (key) about[key] = list.split(";").map((one) => one.trim());
       }
       continue;
     }
+    // Numbers this large are no filaments but orders to the machine.
+    const chosen = Number(/^T(\d+)/.exec(line)?.[1] ?? NaN);
+    if (chosen < 64) filament = chosen;
     const word = /^[GM]\d+/.exec(line)?.[0];
     if (word === "G90") relative = relativeE = false;
     else if (word === "G91") relative = relativeE = true;
@@ -72,14 +87,20 @@ export function read(text, outsideOnly = false) {
     if (printing && moves && to.E > at.E) {
       let from = at;
       for (const point of word === "G2" || word === "G3" ? arc(at, to, said, word === "G2") : [to]) {
-        lines.add(from.X, from.Y, from.Z, point.X, point.Y, point.Z, width, height);
+        lines.add(from.X, from.Y, from.Z, point.X, point.Y, point.Z, width, height, removed ? REMOVED : filament);
         from = point;
       }
     }
     Object.assign(at, to);
   }
   if (lines.count > (ends.at(-1) ?? 0)) ends.push(lines.count);
-  return { lines: lines.data.slice(0, lines.length), ends };
+  const data = lines.data.slice(0, lines.length);
+  const used = new Set();
+  for (let i = PARTS - 1; i < data.length; i += PARTS) used.add(data[i]);
+  const filaments = [...used].filter((number) => number !== REMOVED).sort((a, b) => a - b).map((number) => ({
+    number, colour: /^#[0-9a-f]{6}/i.exec(about.colour[number] ?? "")?.[0], type: about.type[number] ?? "",
+  }));
+  return { lines: data, ends, filaments, removed: used.has(REMOVED) };
 }
 
 // arc gives points along a curve around the center that I and J name.

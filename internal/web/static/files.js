@@ -94,7 +94,12 @@ function drawOpened() {
   const facts = [];
   if (plate.seconds) facts.push(say("files.takes", { duration: duration(plate.seconds) }));
   if (plate.grams) facts.push(say("files.grams", { grams: Math.max(1, Math.round(plate.grams)) }));
+  if (opened.size) {
+    const cm = (millimetres) => (millimetres / 10).toLocaleString(document.documentElement.lang, { maximumFractionDigits: 1 });
+    facts.push(say("files.size", { width: cm(opened.size.x), depth: cm(opened.size.y), height: cm(opened.size.z) }));
+  }
   $("#facts").textContent = facts.join(" · ");
+  drawLegend();
   const plates = $("#plates");
   plates.hidden = file.plates.length < 2;
   plates.replaceChildren(...file.plates.map((one) => {
@@ -117,6 +122,29 @@ function drawOpened() {
   }));
 }
 
+// drawLegend names the colours: the filaments of the file, and what comes off after the print.
+function drawLegend() {
+  const { filaments = [], removed, removedColour } = opened;
+  const entries = filaments.filter(({ colour }) => colour).map(({ colour, type }) => [colour, type || colour]);
+  if (removed) entries.push([removedColour, say("files.removed")]);
+  $("#legend").replaceChildren(...entries.map(([colour, name]) => {
+    const entry = document.createElement("li");
+    const dot = document.createElement("i");
+    dot.style.backgroundColor = colour;
+    entry.append(dot, name);
+    return entry;
+  }));
+}
+
+const press = (button, on) => button.setAttribute("aria-pressed", String(on));
+const pressed = (button) => button.getAttribute("aria-pressed") === "true";
+
+// fill lets the view take the whole screen. The page does it itself, since phones do not offer it to a part of a page.
+function fill(on) {
+  $("#look").classList.toggle("full", on);
+  press($("#full"), on);
+}
+
 async function view() {
   closing.abort();
   closing = new AbortController();
@@ -127,15 +155,45 @@ async function view() {
   hint.textContent = say("files.view.wait");
   place.replaceChildren(hint);
   layers.hidden = true;
+  $("#extras").hidden = true;
+  $("#full").hidden = true;
+  press($("#play"), false);
+  press($("#coin"), false);
+  Object.assign(opened, { size: null, filaments: [], removed: false });
+  drawOpened();
   try {
-    const { openPreview } = await import("./preview.js");
+    const { openPreview, REMOVED_COLOUR } = await import("./preview.js");
     const preview = await openPreview(place, `${plateAt(opened.file, opened.plate)}/gcode`, signal);
     if (signal.aborted) return;
     const slider = $("input", layers);
     slider.max = preview.layers;
     slider.value = preview.layers;
-    slider.oninput = () => preview.showLayers(Number(slider.value));
+    const play = $("#play");
+    slider.oninput = () => {
+      press(play, false);
+      preview.showLayers(Number(slider.value));
+    };
+    play.onclick = () => {
+      press(play, !pressed(play));
+      if (!pressed(play)) {
+        preview.pause();
+        return;
+      }
+      preview.play((layer, on) => {
+        slider.value = layer;
+        press(play, on);
+      });
+    };
+    const coin = $("#coin");
+    coin.onclick = () => {
+      press(coin, !pressed(coin));
+      preview.showCoin(pressed(coin));
+    };
     layers.hidden = preview.layers < 2;
+    $("#extras").hidden = false;
+    $("#full").hidden = false;
+    Object.assign(opened, { size: preview.size, filaments: preview.filaments, removed: preview.removed, removedColour: REMOVED_COLOUR });
+    drawOpened();
   } catch {
     if (signal.aborted) return;
     // Without the view in 3D the picture of the slicer has to do.
@@ -150,8 +208,16 @@ async function view() {
   }
 }
 
+$("#full").addEventListener("click", () => fill(!pressed($("#full"))));
+$("#look").addEventListener("cancel", (event) => {
+  // Escape leaves the whole screen first.
+  if (!pressed($("#full"))) return;
+  event.preventDefault();
+  fill(false);
+});
 $("#close-look").addEventListener("click", () => $("#look").close());
 $("#look").addEventListener("close", () => {
   closing.abort();
+  fill(false);
   opened = null;
 });
