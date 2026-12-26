@@ -12,7 +12,7 @@ import (
 
 const (
 	png   = "\x89PNG\r\n\x1a\n"
-	about = `<config><plate><metadata key="index" value="2"/><metadata key="prediction" value="3660"/><metadata key="weight" value="12.5"/></plate></config>`
+	about = `<config><plate><metadata key="index" value="2"/><metadata key="prediction" value="3660"/><metadata key="weight" value="12.5"/><metadata key="printer_model_id" value="N1"/></plate></config>`
 )
 
 func add(t *testing.T, l *Library, name string, entries map[string]string) (File, error) {
@@ -35,7 +35,7 @@ func TestAFileIsKeptWithWhatItSaysAboutItself(t *testing.T) {
 	if err != nil || len(files) != 1 || files[0].Name != "Little dragon" || len(files[0].Plates) != 2 {
 		t.Fatalf("List = %+v and %v, want the dragon with two plates", files, err)
 	}
-	if got, want := files[0].Plates[1], (Plate{Number: 2, Seconds: 3660, Grams: 12.5}); got != want {
+	if got, want := files[0].Plates[1], (Plate{Number: 2, Seconds: 3660, Grams: 12.5, Model: "N1"}); got != want {
 		t.Errorf("the second plate is %+v, want %+v", got, want)
 	}
 	if picture, err := l.Picture(f.ID, 1); err != nil || string(picture) != png {
@@ -101,8 +101,8 @@ func TestTitle(t *testing.T) {
 	for name, want := range map[string]string{
 		"Drache_klein.gcode.3mf": "Drache klein", "BOX.3MF": "BOX", ".3mf": "3MF", "a\nb": "a b", strings.Repeat("ä", 90): strings.Repeat("ä", 80),
 	} {
-		if got := title(name); got != want {
-			t.Errorf("title(%q) = %q, want %q", name, got, want)
+		if got := Title(name); got != want {
+			t.Errorf("Title(%q) = %q, want %q", name, got, want)
 		}
 	}
 }

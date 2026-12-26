@@ -35,11 +35,13 @@ const (
 // Address is where a printer is and how to sign in. The ports are the ones of the maker when they are 0.
 type Address struct {
 	Host, Serial, AccessCode string
-	MQTTPort, CameraPort     int
+
+	MQTTPort, CameraPort, StoragePort int
 }
 
-func (a Address) mqttPort() int   { return orElse(a.MQTTPort, 8883) }
-func (a Address) cameraPort() int { return orElse(a.CameraPort, 6000) }
+func (a Address) mqttPort() int    { return orElse(a.MQTTPort, 8883) }
+func (a Address) cameraPort() int  { return orElse(a.CameraPort, 6000) }
+func (a Address) storagePort() int { return orElse(a.StoragePort, 990) }
 
 func orElse(port, usual int) int {
 	if port != 0 {
@@ -151,13 +153,22 @@ type Printer struct {
 	mu     sync.Mutex
 	report report
 	at     time.Time
+	// started is when the last print was started from here.
+	started time.Time
+	// sequence is the number of the last command, and waiting has who waits for an answer. It starts at the time, since
+	// the answers to other programs arrive here too.
+	sequence int
+	waiting  map[string]chan answer
+
+	// card lets one use the card of the printer at a time.
+	card sync.Mutex
 
 	camera camera
 }
 
 // Connect starts a connection and does not wait for the printer.
 func Connect(a Address) *Printer {
-	p := &Printer{address: a, report: report{}, camera: camera{address: a}}
+	p := &Printer{address: a, report: report{}, sequence: int(time.Now().Unix()), waiting: map[string]chan answer{}, camera: camera{address: a}}
 	opts := options(a).
 		SetConnectRetry(true).
 		SetConnectRetryInterval(retryPause).
@@ -174,16 +185,23 @@ func (p *Printer) greet(client mqtt.Client) {
 	p.mu.Lock()
 	p.report = report{}
 	p.mu.Unlock()
-	topic := func(name string) string { return fmt.Sprintf("device/%s/%s", p.address.Serial, name) }
-	client.Subscribe(topic("report"), 0, func(_ mqtt.Client, m mqtt.Message) { p.hear(m.Payload()) })
-	client.Publish(topic("request"), 0, false, fullStatus)
+	client.Subscribe(p.topic("report"), 0, func(_ mqtt.Client, m mqtt.Message) { p.hear(m.Payload()) })
+	client.Publish(p.topic("request"), 0, false, fullStatus)
+}
+
+func (p *Printer) topic(name string) string {
+	return fmt.Sprintf("device/%s/%s", p.address.Serial, name)
 }
 
 func (p *Printer) hear(message []byte) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.report.merge(message) {
-		p.at = time.Now()
+	if p.answered(message) || !p.report.merge(message) {
+		return
+	}
+	p.at = time.Now()
+	if state := p.report.status(p.at).State; state != printer.Unknown && !state.Free() {
+		p.started = time.Time{}
 	}
 }
 
@@ -192,9 +210,18 @@ func (p *Printer) Status() printer.Status {
 	if !p.client.IsConnectionOpen() {
 		return printer.Status{State: printer.Offline}
 	}
+	return p.current()
+}
+
+func (p *Printer) current() printer.Status {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.report.status(p.at)
+	s := p.report.status(p.at)
+	// The reports take a moment to show a new print.
+	if s.State.Free() && time.Since(p.started) < startTimeout {
+		return printer.Status{State: printer.Preparing, Nozzle: s.Nozzle, NozzleTarget: s.NozzleTarget, Bed: s.Bed, BedTarget: s.BedTarget, Errors: s.Errors}
+	}
+	return s
 }
 
 // Picture is a recent picture of the camera. Everyone who looks at the same time gets the same one.

@@ -1,0 +1,184 @@
+package fleet
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/agentic-software-engineers/print-station/internal/config"
+	"github.com/agentic-software-engineers/print-station/internal/library"
+	"github.com/agentic-software-engineers/print-station/internal/library/librarytest"
+	"github.com/agentic-software-engineers/print-station/internal/printer"
+	"github.com/agentic-software-engineers/print-station/internal/printer/printertest"
+)
+
+// sliced is a file with one plate for the model N1.
+func sliced(t *testing.T) string {
+	t.Helper()
+	return string(librarytest.Archive(t, map[string]string{
+		"Metadata/plate_1.gcode":     "G1",
+		"Metadata/slice_info.config": `<config><plate><metadata key="index" value="1"/><metadata key="printer_model_id" value="N1"/></plate></config>`,
+	}))
+}
+
+// station is a fleet with one printer called mini, and an empty library.
+func station(t *testing.T, p *printertest.Printer) (*Fleet, *library.Library) {
+	t.Helper()
+	home := t.TempDir()
+	store, err := config.Open(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := Open(store, map[string]Maker{"any": {
+		Find:    func(context.Context, config.Printer) (string, error) { return "serial", nil },
+		Connect: func(config.Printer) printer.Printer { return p },
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Add(t.Context(), config.Printer{Type: "any", Name: "Mini", Host: "192.0.2.1", AccessCode: "1"}); err != nil {
+		t.Fatal(err)
+	}
+	return f, library.Open(home + "/files")
+}
+
+func add(t *testing.T, files *library.Library, name, content string) string {
+	t.Helper()
+	file, err := files.Add(name, strings.NewReader(content))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return file.ID
+}
+
+func TestAFileIsSentOnceAndPrintedTwice(t *testing.T) {
+	p := printertest.New(map[string]string{})
+	f, files := station(t, p)
+	id := add(t, files, "Grüne_Vase.gcode.3mf", sliced(t))
+
+	first := f.Print(t.Context(), "mini", id, 1, files)
+	p.Set(printer.Finished)
+	second := f.Print(t.Context(), "mini", id, 1, files)
+
+	want := "send /gruene-vase.gcode.3mf, start /gruene-vase.gcode.3mf, start /gruene-vase.gcode.3mf"
+	if got := p.Did(); first != nil || second != nil || got != want {
+		t.Errorf("the printer did %q with the errors %v and %v, want %q", got, first, second, want)
+	}
+}
+
+func TestAnotherFileWithTheSameNameStays(t *testing.T) {
+	p := printertest.New(map[string]string{"/Vase.gcode.3mf": "another vase"})
+	f, files := station(t, p)
+	id := add(t, files, "Vase.gcode.3mf", sliced(t))
+
+	if err := f.Print(t.Context(), "mini", id, 1, files); err != nil {
+		t.Fatal(err)
+	}
+	p.Set(printer.Idle)
+	if err := f.Print(t.Context(), "mini", id, 1, files); err != nil {
+		t.Fatal(err)
+	}
+
+	at := "/vase-" + id + ".gcode.3mf"
+	if got, want := p.Did(), "send "+at+", start "+at+", start "+at; got != want {
+		t.Errorf("the printer did %q, want %q", got, want)
+	}
+}
+
+func TestNothingStartsThatShouldNot(t *testing.T) {
+	p := printertest.New(map[string]string{})
+	p.Kind = "N1"
+	f, files := station(t, p)
+	id := add(t, files, "Vase.3mf", sliced(t))
+	for state, want := range map[printer.State]error{
+		printer.Printing: printer.ErrBusy, printer.Paused: printer.ErrBusy, printer.Preparing: printer.ErrBusy,
+		printer.Offline: printer.ErrUnreachable, printer.Unknown: printer.ErrUnreachable,
+	} {
+		p.Set(state)
+		if err := f.Print(t.Context(), "mini", id, 1, files); !errors.Is(err, want) {
+			t.Errorf("a printer in the state %q gives %v, want %v", state, err, want)
+		}
+	}
+	p.Set(printer.Idle)
+	for name, c := range map[string]struct {
+		printer, file string
+		plate         int
+		want          error
+	}{
+		"another printer": {"other", id, 1, ErrNoPrinter},
+		"another file":    {"mini", "other", 1, library.ErrNoFile},
+		"another plate":   {"mini", id, 2, ErrPlate},
+	} {
+		if err := f.Print(t.Context(), c.printer, c.file, c.plate, files); !errors.Is(err, c.want) {
+			t.Errorf("%s gives %v, want %v", name, err, c.want)
+		}
+	}
+	p.Kind = "N2S"
+	if err := f.Print(t.Context(), "mini", id, 1, files); !errors.Is(err, ErrModel) {
+		t.Errorf("another model gives %v, want %v", err, ErrModel)
+	}
+	if got := p.Did(); got != "" {
+		t.Errorf("the printer did %q, want nothing", got)
+	}
+}
+
+func TestAFileOfThePrinterComesIntoTheLibraryOnce(t *testing.T) {
+	content := sliced(t)
+	p := printertest.New(map[string]string{"/cache/Little_dragon.gcode.3mf": content, "/a.3mf": "no archive"})
+	f, files := station(t, p)
+
+	stored, err := f.Stored(t.Context(), "mini")
+	if err != nil || len(stored) != 2 || stored[1].Name != "Little dragon" {
+		t.Fatalf("Stored = %v and %v, want both files with names", stored, err)
+	}
+	first, err := f.Fetch(t.Context(), "mini", stored[1].Path, files)
+	if err != nil || first.Name != "Little dragon" || first.Size != int64(len(content)) {
+		t.Fatalf("Fetch = %+v and %v, want the file", first, err)
+	}
+	again, err := f.Fetch(t.Context(), "mini", stored[1].Path, files)
+	if err != nil || again.ID != first.ID {
+		t.Errorf("Fetch = %+v and %v the second time, want the same file", again, err)
+	}
+	if err := f.Print(t.Context(), "mini", first.ID, 1, files); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := p.Did(), "fetch /cache/Little_dragon.gcode.3mf, start /cache/Little_dragon.gcode.3mf"; got != want {
+		t.Errorf("the printer did %q, want %q", got, want)
+	}
+	if _, err := f.Fetch(t.Context(), "mini", "/a.3mf", files); !errors.Is(err, library.ErrNotSliced) {
+		t.Errorf("a file that is not sliced gives %v, want %v", err, library.ErrNotSliced)
+	}
+	if _, err := f.Fetch(t.Context(), "mini", "/gone.3mf", files); !errors.Is(err, printer.ErrNoStored) {
+		t.Errorf("a missing file gives %v, want %v", err, printer.ErrNoStored)
+	}
+	held, err := files.Content(first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Close() }()
+	var got bytes.Buffer
+	if _, err := got.ReadFrom(held); err != nil || got.String() != content {
+		t.Errorf("the library holds something else than the printer (%v)", err)
+	}
+}
+
+func TestAnActionNeedsAPrint(t *testing.T) {
+	p := printertest.New(nil)
+	f, _ := station(t, p)
+	for _, action := range []string{"pause", "resume", "stop", "other"} {
+		if err := f.Act(t.Context(), "mini", action); !errors.Is(err, ErrDoing) {
+			t.Errorf("%s of an idle printer gives %v, want %v", action, err, ErrDoing)
+		}
+	}
+	p.Set(printer.Printing)
+	for _, action := range []string{"pause", "resume", "stop"} {
+		if err := f.Act(t.Context(), "mini", action); err != nil {
+			t.Errorf("%s gives %v", action, err)
+		}
+	}
+	if got, want := p.Did(), "pause, resume, stop"; got != want {
+		t.Errorf("the printer did %q, want %q", got, want)
+	}
+}

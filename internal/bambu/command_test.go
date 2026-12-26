@@ -1,0 +1,168 @@
+package bambu
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"slices"
+	"strings"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"github.com/agentic-software-engineers/print-station/internal/bambu/bambutest"
+	"github.com/agentic-software-engineers/print-station/internal/printer"
+)
+
+// connected is a connection to a printer that has said the given state.
+func connected(t *testing.T, fake *bambutest.Printer, state string) *Printer {
+	t.Helper()
+	fake.Report = `{"print":{"gcode_state":"` + state + `"}}`
+	p := Connect(addressOf(fake))
+	t.Cleanup(p.Close)
+	until(t, "the status arrives", func() bool { return p.Status().State == states[state] })
+	return p
+}
+
+func TestTheCardListsOnlyFilesToPrint(t *testing.T) {
+	fake := bambutest.Start(t, bambutest.Serial)
+	fake.Put("/Little dragon.gcode.3mf", "12345")
+	fake.Put("/cache/vase.3mf", "1")
+	fake.Put("/video.avi", "1")
+
+	files, err := connected(t, fake, "IDLE").Stored(t.Context())
+
+	want := map[string]int64{"/Little dragon.gcode.3mf": 5, "/cache/vase.3mf": 1}
+	got := map[string]int64{}
+	for _, f := range files {
+		got[f.Path] = f.Size
+	}
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("Stored = %v and %v, want %v", got, err, want)
+	}
+}
+
+func TestFilesGoToTheCardAndBack(t *testing.T) {
+	fake := bambutest.Start(t, bambutest.Serial)
+	p := connected(t, fake, "IDLE")
+	content := strings.Repeat("a long file ", 50_000)
+
+	at, err := p.Send(t.Context(), "vase.gcode.3mf", strings.NewReader(content))
+	if err != nil || at != "/vase.gcode.3mf" || fake.Files()[at] != content {
+		t.Fatalf("Send = %q and %v, want the file on the card", at, err)
+	}
+	var back strings.Builder
+	if err := p.Fetch(t.Context(), at, &back); err != nil || back.String() != content {
+		t.Errorf("Fetch gives %d bytes and %v, want the %d bytes of the file", back.Len(), err, len(content))
+	}
+}
+
+func TestTheCardSaysWhatIsWrong(t *testing.T) {
+	fake := bambutest.Start(t, bambutest.Serial)
+	p := connected(t, fake, "IDLE")
+	wrongCode := &Printer{address: addressOf(fake)}
+	wrongCode.address.AccessCode = "00000000"
+
+	if _, err := wrongCode.Stored(t.Context()); !errors.Is(err, printer.ErrAccess) {
+		t.Errorf("a wrong access code gives %v, want %v", err, printer.ErrAccess)
+	}
+	if err := p.Fetch(t.Context(), "/gone.3mf", &strings.Builder{}); !errors.Is(err, printer.ErrStorage) {
+		t.Errorf("a missing file gives %v, want %v", err, printer.ErrStorage)
+	}
+	for _, name := range []string{"", "/", "/config.json", "/other/a.3mf", "/../a.3mf", "/cache/../a.3mf", "a.3mf", "/a\r\nDELE b.3mf"} {
+		if err := p.Fetch(t.Context(), name, &strings.Builder{}); !errors.Is(err, printer.ErrNoStored) {
+			t.Errorf("the path %q gives %v, want %v", name, err, printer.ErrNoStored)
+		}
+		if err := p.Start(t.Context(), printer.Job{Path: name, Plate: 1}); !errors.Is(err, printer.ErrNoStored) {
+			t.Errorf("a print of the path %q gives %v, want %v", name, err, printer.ErrNoStored)
+		}
+	}
+}
+
+func TestAStartedPrintShowsAtOnce(t *testing.T) {
+	fake := bambutest.Start(t, bambutest.Serial)
+	p := connected(t, fake, "FINISH")
+
+	if err := p.Start(t.Context(), printer.Job{Path: "/cache/vase.gcode.3mf", Name: "Vase", Plate: 2}); err != nil {
+		t.Fatal(err)
+	}
+
+	sent := fake.Requests()[1]
+	for _, part := range []string{
+		`"command":"project_file"`, `"param":"Metadata/plate_2.gcode"`, `"url":"file:///sdcard/cache/vase.gcode.3mf"`,
+		`"subtask_name":"Vase"`, `"use_ams":false`,
+	} {
+		if !strings.Contains(sent, part) {
+			t.Errorf("the printer got %s, want %s in it", sent, part)
+		}
+	}
+	if got := p.Status().State; got != printer.Preparing {
+		t.Errorf("the state is %q right after the start, want %q", got, printer.Preparing)
+	}
+	p.hear([]byte(`{"print":{"gcode_state":"RUNNING"}}`))
+	p.hear([]byte(`{"print":{"gcode_state":"FAILED"}}`))
+	if got := p.Status().State; got != printer.Failed {
+		t.Errorf("the state is %q after the print ended, want %q", got, printer.Failed)
+	}
+}
+
+func TestPauseResumeAndStop(t *testing.T) {
+	fake := bambutest.Start(t, bambutest.Serial)
+	p := connected(t, fake, "RUNNING")
+
+	err := errors.Join(p.Pause(t.Context()), p.Resume(t.Context()), p.Stop(t.Context()))
+
+	var got []string
+	for _, r := range fake.Requests()[1:] {
+		for _, command := range []string{"pause", "resume", "stop"} {
+			if strings.Contains(r, `"command":"`+command+`"`) {
+				got = append(got, command)
+			}
+		}
+	}
+	if want := []string{"pause", "resume", "stop"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("the printer got %q and the error is %v, want %q", got, err, want)
+	}
+}
+
+func TestACommandSaysWhyItFailed(t *testing.T) {
+	for said, want := range map[string]error{
+		`{"print":{"sequence_id":"SEQUENCE","result":"fail","reason":"busy"}}`:                         printer.ErrRefused,
+		`{"print":{"sequence_id":"SEQUENCE","result":"failed","reason":"mqtt message verify failed"}}`: printer.ErrDeveloper,
+	} {
+		fake := bambutest.Start(t, bambutest.Serial)
+		fake.Answer = said
+		if err := connected(t, fake, "RUNNING").Pause(t.Context()); !errors.Is(err, want) {
+			t.Errorf("%s gives %v, want %v", said, err, want)
+		}
+	}
+	if err := Connect(Address{Host: "127.0.0.1", MQTTPort: 1}).Stop(t.Context()); !errors.Is(err, printer.ErrUnreachable) {
+		t.Errorf("a printer that is away gives %v, want %v", err, printer.ErrUnreachable)
+	}
+}
+
+func TestTheAnswerToAnotherProgramDoesNotCount(t *testing.T) {
+	fake := bambutest.Start(t, bambutest.Serial)
+	fake.Answer = `{"print":{"sequence_id":"1","result":"success"}}`
+	p := connected(t, fake, "RUNNING")
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+
+	if err := p.Pause(ctx); !errors.Is(err, printer.ErrNoAnswer) {
+		t.Errorf("Pause gives %v, want %v", err, printer.ErrNoAnswer)
+	}
+}
+
+func TestAPrintThatNeverShowsIsForgotten(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := &Printer{report: report{}, started: time.Now()}
+		p.hear([]byte(`{"print":{"gcode_state":"IDLE"}}`))
+		if got := p.current().State; got != printer.Preparing {
+			t.Errorf("the state is %q, want %q", got, printer.Preparing)
+		}
+		time.Sleep(startTimeout)
+		if got := p.current().State; got != printer.Idle {
+			t.Errorf("the state is %q later, want %q", got, printer.Idle)
+		}
+	})
+}

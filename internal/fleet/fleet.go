@@ -2,6 +2,7 @@
 package fleet
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/netip"
@@ -75,6 +76,8 @@ type Fleet struct {
 
 	mu   sync.RWMutex
 	open map[string]printer.Printer
+	// starts holds a lock for every printer that a print was started on.
+	starts sync.Map
 }
 
 // Open connects to every printer of the settings.
@@ -105,6 +108,11 @@ func (f *Fleet) Makers() []Choice {
 	}
 	slices.SortFunc(choices, func(a, b Choice) int { return strings.Compare(a.Name, b.Name) })
 	return choices
+}
+
+func (f *Fleet) starting(id string) *sync.Mutex {
+	lock, _ := f.starts.LoadOrStore(id, new(sync.Mutex))
+	return lock.(*sync.Mutex)
 }
 
 // Close ends every connection.
@@ -142,13 +150,11 @@ func (f *Fleet) Get(id string) (View, error) {
 
 // Picture is a recent picture of the camera of a printer.
 func (f *Fleet) Picture(ctx context.Context, id string) ([]byte, error) {
-	f.mu.RLock()
-	open, ok := f.open[id]
-	f.mu.RUnlock()
-	if !ok {
-		return nil, ErrNoPrinter
+	p, err := f.get(id)
+	if err != nil {
+		return nil, err
 	}
-	return open.Picture(ctx)
+	return p.Picture(ctx)
 }
 
 // Add checks that a printer answers, saves it and connects to it. The serial number and the ID are found on the way.
@@ -210,12 +216,14 @@ func (f *Fleet) Remove(id string) error {
 	return nil
 }
 
+// word turns a name into small letters, digits and dashes. Nothing may be left of it.
+func word(name string) string {
+	return strings.Trim(other.ReplaceAllString(spelled.Replace(strings.ToLower(name)), "-"), "-")
+}
+
 // freeID turns a name into a word for addresses that no other printer has.
 func freeID(name string, held []config.Printer) string {
-	base := strings.Trim(other.ReplaceAllString(spelled.Replace(strings.ToLower(name)), "-"), "-")
-	if base == "" {
-		base = "printer"
-	}
+	base := cmp.Or(word(name), "printer")
 	id := base
 	for n := 2; slices.ContainsFunc(held, func(p config.Printer) bool { return p.ID == id }); n++ {
 		id = fmt.Sprintf("%s-%d", base, n)

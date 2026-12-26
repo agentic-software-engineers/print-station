@@ -15,7 +15,7 @@ import (
 func addressOf(p *bambutest.Printer) Address {
 	return Address{
 		Host: "127.0.0.1", Serial: bambutest.Serial, AccessCode: bambutest.AccessCode,
-		MQTTPort: p.MQTTPort, CameraPort: p.CameraPort,
+		MQTTPort: p.MQTTPort, CameraPort: p.CameraPort, StoragePort: p.StoragePort,
 	}
 }
 

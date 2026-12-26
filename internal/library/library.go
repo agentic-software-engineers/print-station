@@ -62,6 +62,8 @@ type Plate struct {
 	Number  int     `json:"number"`
 	Seconds int     `json:"seconds,omitempty"`
 	Grams   float64 `json:"grams,omitempty"`
+	// Model is the model of printer the plate is sliced for.
+	Model string `json:"model,omitempty"`
 }
 
 // Library is the folder with the files. Every file lies there beside what is known about it.
@@ -108,7 +110,7 @@ func (l *Library) Add(name string, content io.Reader) (_ File, err error) {
 	if err != nil {
 		return File{}, err
 	}
-	f := File{ID: strings.ToLower(rand.Text()[:12]), Name: title(name), Size: size, Added: time.Now().UTC(), Plates: plates}
+	f := File{ID: strings.ToLower(rand.Text()[:12]), Name: Title(name), Size: size, Added: time.Now().UTC(), Plates: plates}
 	about, err := json.Marshal(f)
 	if err != nil {
 		return File{}, err
@@ -125,8 +127,8 @@ func (l *Library) Add(name string, content io.Reader) (_ File, err error) {
 	return f, nil
 }
 
-// title makes a name for people from the name of a file.
-func title(name string) string {
+// Title makes a name for people from the name of a file.
+func Title(name string) string {
 	name = strings.Map(func(r rune) rune {
 		if r == '_' || unicode.IsControl(r) {
 			return ' '
@@ -193,6 +195,10 @@ func readAbout(archive *zip.Reader) map[int]Plate {
 	for _, p := range said.Plates {
 		var plate Plate
 		for _, v := range p.Values {
+			if v.Key == "printer_model_id" {
+				plate.Model = v.Value
+				continue
+			}
 			number, err := strconv.ParseFloat(v.Value, 64)
 			if err != nil || number < 0 || number > 1e9 {
 				continue
@@ -287,6 +293,14 @@ func (l *Library) open(id string) (*zip.ReadCloser, error) {
 		return nil, ErrNoFile
 	}
 	return archive, err
+}
+
+// Content opens a file as it was brought in.
+func (l *Library) Content(id string) (io.ReadCloser, error) {
+	if _, err := l.Get(id); err != nil {
+		return nil, err
+	}
+	return os.Open(l.path(id, ".3mf"))
 }
 
 // Picture is the picture the slicer made of a plate, as a PNG.
