@@ -78,11 +78,3 @@ curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/printers
 | `DELETE /api/files/{id}` | nothing, the file is gone |
 | `GET /api/files/{id}/plates/{plate}/picture` | the picture of a plate, as a PNG |
 | `GET /api/files/{id}/plates/{plate}/gcode` | the paths of a plate, as G-code |
-
-## Languages
-
-Every file in `internal/web/static/lang` is a language of the page. To add one, copy `en.json`, name it after the code of the language, and translate the texts.
-
-## Made with
-
-The page draws in 3D with [three.js](https://threejs.org) (MIT) and is set in [Geist](https://vercel.com/font) (OFL). Both are part of this repo with their licenses. After an update of three.js, `npm ci && npm run build` in `internal/web/three` makes its file anew.
