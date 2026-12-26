@@ -24,6 +24,7 @@
   "add.host": "IP address",
   "add.host.example": "For example: 192.168.1.50",
   "add.code": "Access code",
+  "add.code.help": "It lets Print Station use the printer. The code has 8 characters and is on the screen of the printer, mostly in the settings under “WLAN” or “LAN only”. It is not the password of your Wi-Fi.",
   "add.go": "Connect",
   "add.wait": "Connecting …",
   "add.maker": "Maker",

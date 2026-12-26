@@ -24,6 +24,7 @@
   "add.host": "IP-Adresse",
   "add.host.example": "Zum Beispiel: 192.168.1.50",
   "add.code": "Zugangscode",
+  "add.code.help": "Damit darf Print Station auf den Drucker zugreifen. Der Code hat 8 Zeichen und steht am Bildschirm des Druckers, meist in den Einstellungen unter „WLAN“ oder „Nur LAN“. Es ist nicht euer WLAN-Passwort.",
   "add.go": "Verbinden",
   "add.wait": "Verbinde …",
   "add.maker": "Hersteller",
