@@ -1,0 +1,78 @@
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#f4f3ef, #141817);
+  --card: light-dark(#ffffff, #1e2423);
+  --text: light-dark(#1d2524, #eef2f0);
+  --soft: light-dark(#5b6664, #a5b1ae);
+  --line: light-dark(#dcdfda, #37413f);
+  --accent: light-dark(#0b7a75, #4cc3b9);
+  --on-accent: light-dark(#ffffff, #0c1b1a);
+  --error: light-dark(#a4262c, #ff9d97);
+  --error-back: light-dark(#fdeeed, #3a2221);
+  font: 18px/1.5 -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body { margin: 0; background: var(--page); color: var(--text); }
+header, main { width: min(100% - 32px, 680px); margin-inline: auto; }
+header { display: flex; align-items: center; gap: 12px; padding: 20px 0; }
+header h1 { flex: 1; font-size: 1.15rem; margin: 0; }
+main { padding-bottom: 48px; }
+
+h2 { font-size: 1.6rem; line-height: 1.2; margin: 0; text-wrap: balance; }
+h3 { font-size: 1rem; margin: 0; }
+p { margin: 0; }
+small { color: var(--soft); font-size: .85rem; font-weight: normal; }
+
+.card { display: grid; gap: 18px; background: var(--card); border-radius: 22px; padding: 26px; margin-bottom: 20px; }
+.line, .row { display: flex; align-items: center; gap: 12px; }
+.line { justify-content: space-between; }
+
+label { display: grid; gap: 6px; font-weight: 600; }
+input, select, button { font: inherit; color: inherit; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: transparent; }
+input { width: 100%; padding: 8px 14px; background: var(--page); }
+input::placeholder { color: var(--soft); }
+select { padding: 8px 10px; background: var(--card); }
+button { padding: 8px 18px; font-weight: 600; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: .6; cursor: default; }
+button.main { flex: 1; min-height: 58px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-size: 1.1rem; }
+button.quiet { border-color: transparent; color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.error { background: var(--error-back); color: var(--error); padding: 12px 16px; border-radius: 12px; font-weight: 600; }
+#notice { margin-bottom: 20px; }
+
+.printer .name { color: var(--soft); font-weight: 600; margin-bottom: -14px; }
+figure { margin: 0; position: relative; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; background: var(--page); display: grid; place-items: center; }
+figure img { width: 100%; height: 100%; object-fit: cover; grid-area: 1 / 1; }
+figcaption { color: var(--soft); padding: 16px; text-align: center; grid-area: 1 / 1; }
+
+.job { display: grid; gap: 8px; }
+.title { overflow-wrap: anywhere; }
+.percent { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.finish { font-size: 1.1rem; }
+progress { appearance: none; width: 100%; height: 16px; border: 0; border-radius: 8px; overflow: hidden; background: var(--line); }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 8px; }
+progress::-moz-progress-bar { background: var(--accent); border-radius: 8px; }
+
+summary { cursor: pointer; color: var(--soft); min-height: 32px; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 20px; margin: 8px 0 0; }
+dt { color: var(--soft); }
+dd { margin: 0; overflow-wrap: anywhere; }
+
+dialog { width: min(100% - 24px, 560px); max-height: calc(100dvh - 24px); border: 0; border-radius: 22px; padding: 26px; background: var(--card); color: var(--text); }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog section { display: grid; gap: 12px; justify-items: start; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 18px; }
+dialog ul { list-style: none; margin: 0; padding: 0; width: 100%; }
+dialog li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 0; overflow-wrap: anywhere; }
+#token { display: grid; gap: 8px; width: 100%; }
+#token input { font-family: ui-monospace, monospace; font-size: .85rem; }
+
+@media (max-width: 480px) {
+  .card, dialog { padding: 20px; }
+  h2 { font-size: 1.4rem; }
+}

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Print Station</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <img src="icon.svg" alt="" width="36" height="36">
+    <h1 data-text="title"></h1>
+    <button id="open-settings" class="quiet" data-text="settings" hidden></button>
+    <select id="language-top" data-label="settings.language"></select>
+  </header>
+
+  <main>
+    <p id="notice" class="error" role="alert" hidden></p>
+
+    <form id="setup" class="card" hidden>
+      <h2 data-text="setup.title"></h2>
+      <p data-text="setup.text"></p>
+      <label><span data-text="setup.code"></span>
+        <input name="code" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+        <small data-text="setup.code.help"></small></label>
+      <label><span data-text="setup.password"></span>
+        <input name="password" type="password" required autocomplete="new-password">
+        <small data-text="setup.password.help"></small></label>
+      <p class="error" role="alert" hidden></p>
+      <button class="main" data-text="setup.go"></button>
+    </form>
+
+    <form id="login" class="card" hidden>
+      <h2 data-text="login.title"></h2>
+      <p data-text="login.text"></p>
+      <label><span data-text="login.password"></span>
+        <input name="password" type="password" required autocomplete="current-password"></label>
+      <p class="error" role="alert" hidden></p>
+      <button class="main" data-text="login.go"></button>
+    </form>
+
+    <div id="printers"></div>
+
+    <form id="add" class="card" hidden>
+      <h2 data-text="add.title"></h2>
+      <p data-text="add.text"></p>
+      <label><span data-text="add.name"></span>
+        <input name="name" required maxlength="40" autocomplete="off" data-example="add.name.example"></label>
+      <label><span data-text="add.host"></span>
+        <input name="host" required autocomplete="off" autocapitalize="none" spellcheck="false" data-example="add.host.example"></label>
+      <label><span data-text="add.code"></span>
+        <input name="accessCode" required autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+      <p class="error" role="alert" hidden></p>
+      <div class="row">
+        <button class="main" data-text="add.go"></button>
+        <button id="add-cancel" type="button" class="quiet" data-text="cancel" hidden></button>
+      </div>
+      <small data-text="add.makers"></small>
+    </form>
+  </main>
+
+  <template id="printer">
+    <article class="card printer">
+      <p class="name"></p>
+      <h2 class="state" role="status"></h2>
+      <p class="problem error" data-text="problem" hidden></p>
+      <figure>
+        <img data-alt="camera" alt="" hidden>
+        <figcaption></figcaption>
+      </figure>
+      <div class="job" hidden>
+        <div class="line"><strong class="title"></strong><span class="percent"></span></div>
+        <progress max="100" value="0"></progress>
+        <p class="finish"></p>
+      </div>
+      <details>
+        <summary data-text="details"></summary>
+        <dl></dl>
+      </details>
+    </article>
+  </template>
+
+  <dialog id="settings" aria-labelledby="settings-title">
+    <div class="line">
+      <h2 id="settings-title" data-text="settings"></h2>
+      <button id="close-settings" class="quiet" data-text="close"></button>
+    </div>
+    <p class="error" role="alert" hidden></p>
+    <section>
+      <h3 data-text="settings.language"></h3>
+      <select id="language" data-label="settings.language"></select>
+    </section>
+    <section>
+      <h3 data-text="settings.printers"></h3>
+      <ul id="printer-list"></ul>
+      <button id="open-add" data-text="add.title"></button>
+    </section>
+    <section>
+      <h3 data-text="settings.token"></h3>
+      <p data-text="settings.token.text"></p>
+      <div id="token" hidden>
+        <p data-text="settings.token.once"></p>
+        <input readonly data-label="settings.token">
+      </div>
+      <button id="new-token" data-text="settings.token.new"></button>
+    </section>
+    <section>
+      <button id="logout" data-text="settings.logout"></button>
+      <small id="version"></small>
+    </section>
+  </dialog>
+</body>
+</html>

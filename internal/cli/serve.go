@@ -1,0 +1,80 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/agentic-software-engineers/print-station/internal/config"
+	"github.com/agentic-software-engineers/print-station/internal/fleet"
+	"github.com/agentic-software-engineers/print-station/internal/web"
+)
+
+// newServe is the command print-station serve.
+func newServe(version string) *cobra.Command {
+	var port int
+	cmd := &cobra.Command{
+		Use:   "serve",
+		Short: "Serve the web page and the interface",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			home, err := config.Home()
+			if err != nil {
+				return err
+			}
+			store, err := config.Open(home)
+			if err != nil {
+				return err
+			}
+			if !cmd.Flags().Changed("port") {
+				port = store.Get().Port
+			}
+			listener, err := new(net.ListenConfig).Listen(cmd.Context(), "tcp", net.JoinHostPort("", strconv.Itoa(port)))
+			if err != nil {
+				return err
+			}
+			return serve(cmd.Context(), cmd.OutOrStdout(), listener, store, version)
+		},
+	}
+	cmd.Flags().IntVar(&port, "port", config.DefaultPort, "the port of the web page, instead of the one in the settings")
+	return cmd
+}
+
+// serve answers requests until the context ends.
+func serve(ctx context.Context, out io.Writer, listener net.Listener, store *config.Store, version string) error {
+	printers, err := fleet.Open(store, fleet.Makers)
+	if err != nil {
+		return errors.Join(err, listener.Close())
+	}
+	defer printers.Close()
+	page, err := web.New(store, printers, version)
+	if err != nil {
+		return errors.Join(err, listener.Close())
+	}
+	server := &http.Server{
+		Handler: page.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: time.Minute, IdleTimeout: 2 * time.Minute,
+	}
+	_, portText, _ := net.SplitHostPort(listener.Addr().String())
+	_, _ = fmt.Fprintf(out, "Print Station runs on port %s: http://localhost:%s\n", portText, portText)
+	if code := page.SetupCode(); code != "" {
+		_, _ = fmt.Fprintf(out, "Open the page to set it up. The setup code is %s\n", code)
+	}
+	ended := make(chan error, 1)
+	go func() { ended <- server.Serve(listener) }()
+	select {
+	case err := <-ended:
+		return err
+	case <-ctx.Done():
+	}
+	// Requests in progress get a moment to end.
+	closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	return server.Shutdown(closing)
+}

@@ -1,0 +1,285 @@
+package web
+
+import (
+	"context"
+	"encoding/json"
+	"io/fs"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/agentic-software-engineers/print-station/internal/config"
+	"github.com/agentic-software-engineers/print-station/internal/fleet"
+	"github.com/agentic-software-engineers/print-station/internal/printer"
+)
+
+const (
+	password   = "a long password"
+	accessCode = "12345678"
+)
+
+// fake is a printer that is always ready.
+type fake struct{}
+
+func (fake) Status() printer.Status                  { return printer.Status{State: printer.Idle} }
+func (fake) Picture(context.Context) ([]byte, error) { return []byte{0xff, 0xd8}, nil }
+func (fake) Close()                                  {}
+
+// makers know one printer, whose serial number is its address.
+var makers = map[string]fleet.Maker{"bambu": {
+	Find: func(_ context.Context, p config.Printer) (string, error) {
+		if p.AccessCode != accessCode {
+			return "", printer.ErrAccess
+		}
+		return p.Host, nil
+	},
+	Connect: func(config.Printer) printer.Printer { return fake{} },
+}}
+
+// page is a server with one visitor, who keeps the cookies.
+type page struct {
+	t       *testing.T
+	server  *Server
+	handler http.Handler
+	cookies map[string]string
+	token   string
+}
+
+func open(t *testing.T, home string) *page {
+	t.Helper()
+	store, err := config.Open(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	printers, err := fleet.Open(store, makers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(printers.Close)
+	server, err := New(store, printers, "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &page{t: t, server: server, handler: server.Handler(), cookies: map[string]string{}}
+}
+
+// ask sends a request and gives the status and the body of the answer.
+func (p *page) ask(method, path, body string) (int, string) {
+	p.t.Helper()
+	r := httptest.NewRequestWithContext(p.t.Context(), method, path, strings.NewReader(body))
+	for name, value := range p.cookies {
+		r.AddCookie(&http.Cookie{Name: name, Value: value}) //nolint:gosec // A cookie of a request has no flags.
+	}
+	if p.token != "" {
+		r.Header.Set("Authorization", "Bearer "+p.token)
+	}
+	w := httptest.NewRecorder()
+	p.handler.ServeHTTP(w, r)
+	answer := w.Result()
+	defer func() { _ = answer.Body.Close() }()
+	for _, c := range answer.Cookies() {
+		p.cookies[c.Name] = c.Value
+	}
+	return w.Code, w.Body.String()
+}
+
+func (p *page) want(method, path, body string, status int, part string) string {
+	p.t.Helper()
+	got, answer := p.ask(method, path, body)
+	if got != status || !strings.Contains(answer, part) {
+		p.t.Fatalf("%s %s = %d %s, want %d with %s", method, path, got, answer, status, part)
+	}
+	return answer
+}
+
+func (p *page) setUp() {
+	p.t.Helper()
+	p.want("POST", "/api/setup", `{"code":"`+p.server.SetupCode()+`","password":"`+password+`"}`, 200, "")
+}
+
+func TestTheSetupNeedsItsCodeAndHappensOnce(t *testing.T) {
+	p := open(t, t.TempDir())
+	code := p.server.SetupCode()
+
+	p.want("POST", "/api/setup", `{"code":"WRONG","password":"`+password+`"}`, 403, "setup_code")
+	p.want("POST", "/api/setup", `{"code":"`+code+`","password":"short"}`, 400, "password_short")
+	p.want("GET", "/api/state", "", 200, `"ready":false`)
+	p.setUp()
+	p.want("GET", "/api/state", "", 200, `"ready":true`)
+	p.want("GET", "/api/state", "", 200, `"signedIn":true`)
+	p.want("POST", "/api/setup", `{"code":"`+code+`","password":"`+password+`"}`, 409, "setup_done")
+	if again := p.server.SetupCode(); again != "" {
+		t.Errorf("the setup code is still %q after the setup", again)
+	}
+}
+
+func TestADeviceStaysSignedInAfterARestart(t *testing.T) {
+	home := t.TempDir()
+	first := open(t, home)
+	first.setUp()
+
+	second := open(t, home)
+	second.cookies = first.cookies
+
+	second.want("GET", "/api/printers", "", 200, `"printers":[]`)
+	second.want("POST", "/api/logout", "", 200, "")
+	second.want("GET", "/api/printers", "", 401, "sign_in")
+}
+
+func TestAChangedCookieIsNoSignIn(t *testing.T) {
+	p := open(t, t.TempDir())
+	p.setUp()
+	until, signed, _ := strings.Cut(p.cookies[cookieName], ".")
+	for _, value := range []string{"", ".", until, until + ".", until + "0." + signed, "." + signed} {
+		p.cookies[cookieName] = value
+		p.want("GET", "/api/printers", "", 401, "sign_in")
+	}
+}
+
+func TestTheSignInStopsAfterTooManyTries(t *testing.T) {
+	p := open(t, t.TempDir())
+	p.setUp()
+	p.want("POST", "/api/login", `{"password":"`+password+`"}`, 200, "")
+
+	for range tries {
+		p.want("POST", "/api/login", `{"password":"wrong"}`, 403, "password_wrong")
+	}
+
+	p.want("POST", "/api/login", `{"password":"`+password+`"}`, 403, "too_many")
+}
+
+func TestPrintersAreAddedAndRemovedWithoutShowingTheirCode(t *testing.T) {
+	p := open(t, t.TempDir())
+	p.setUp()
+
+	p.want("POST", "/api/printers", `{"name":"Büro","host":"192.0.2.1","accessCode":"wrong"}`, 403, "printer_access")
+	p.want("POST", "/api/printers", `{"name":" ","host":"192.0.2.1","accessCode":"12345678"}`, 400, "printer_name")
+	p.want("POST", "/api/printers", `{"name":"Büro","host":"a b","accessCode":"12345678"}`, 400, "printer_host")
+	p.want("POST", "/api/printers", `{"name":"Mini","host":"192.0.2.1","accessCode":"12345678"}`, 201, `"id":"mini"`)
+	p.want("POST", "/api/printers", `{"name":"Again","host":"192.0.2.1","accessCode":"12345678"}`, 409, "printer_exists")
+	p.want("POST", "/api/printers", `{"name":"Mini","host":"192.0.2.2","accessCode":"12345678"}`, 201, `"id":"mini-2"`)
+	p.want("POST", "/api/printers", `{"name":"Büro 1","host":"192.0.2.3","accessCode":"12345678"}`, 201, `"id":"buero-1"`)
+	if list := p.want("GET", "/api/printers", "", 200, `"state":"idle"`); strings.Contains(list, accessCode) {
+		t.Errorf("the list shows the access code: %s", list)
+	}
+	p.want("GET", "/api/printers/mini/camera", "", 200, "\xff\xd8")
+	p.want("DELETE", "/api/printers/mini", "", 200, "")
+	p.want("GET", "/api/printers/mini", "", 404, "printer_missing")
+	p.want("GET", "/api/printers/mini/camera", "", 404, "printer_missing")
+}
+
+func TestTheTokenLooksButChangesNoSettings(t *testing.T) {
+	p := open(t, t.TempDir())
+	p.setUp()
+	p.want("POST", "/api/printers", `{"name":"Mini","host":"192.0.2.1","accessCode":"12345678"}`, 201, "")
+	renew := func() string {
+		var got struct{ Token string }
+		if err := json.Unmarshal([]byte(p.want("POST", "/api/token", "", 201, "ps_")), &got); err != nil {
+			t.Fatal(err)
+		}
+		return got.Token
+	}
+	old, token := renew(), renew()
+
+	program := &page{t: t, server: p.server, handler: p.handler, cookies: map[string]string{}}
+	program.want("GET", "/api/printers", "", 401, "sign_in")
+	program.token = old
+	program.want("GET", "/api/printers", "", 401, "sign_in")
+	program.token = token
+	program.want("GET", "/api/printers", "", 200, "mini")
+	program.want("GET", "/api/printers/mini", "", 200, "mini")
+	program.want("GET", "/api/printers/mini/camera", "", 200, "")
+	program.want("POST", "/api/token", "", 401, "sign_in")
+	program.want("POST", "/api/printers", `{}`, 401, "sign_in")
+	program.want("DELETE", "/api/printers/mini", "", 401, "sign_in")
+}
+
+func TestTheSettingsHoldNoPasswordAndNoToken(t *testing.T) {
+	home := t.TempDir()
+	p := open(t, home)
+	p.setUp()
+	answer := p.want("POST", "/api/token", "", 201, "ps_")
+
+	saved, err := os.ReadFile(home + "/config.json")
+
+	token := regexp.MustCompile(`ps_\w+`).FindString(answer)
+	if err != nil || strings.Contains(string(saved), password) || strings.Contains(string(saved), token) {
+		t.Errorf("the settings are %s and %v, want neither the password nor the token in them", saved, err)
+	}
+}
+
+func TestAnotherPageChangesNothing(t *testing.T) {
+	p := open(t, t.TempDir())
+	p.setUp()
+	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/token", nil)
+	r.AddCookie(&http.Cookie{Name: cookieName, Value: p.cookies[cookieName]}) //nolint:gosec // A cookie of a request has no flags.
+	r.Header.Set("Sec-Fetch-Site", "cross-site")
+	w := httptest.NewRecorder()
+
+	p.handler.ServeHTTP(w, r)
+
+	if w.Code != http.StatusForbidden || p.server.store.Get().Token != "" {
+		t.Errorf("a request of another page gives %d, want 403 and no token", w.Code)
+	}
+}
+
+func TestEveryLanguageHasEveryText(t *testing.T) {
+	texts := map[string]map[string]string{}
+	names, _ := fs.Glob(static, "static/lang/*.json")
+	for _, name := range names {
+		data, _ := fs.ReadFile(static, name)
+		var held map[string]string
+		if err := json.Unmarshal(data, &held); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		texts[name] = held
+	}
+	english := texts["static/lang/en.json"]
+	values := regexp.MustCompile(`\{\w+\}`)
+	for name, held := range texts {
+		if a, b := slices.Sorted(maps.Keys(held)), slices.Sorted(maps.Keys(english)); !slices.Equal(a, b) {
+			t.Errorf("%s holds other texts than the English file", name)
+		}
+		for key, text := range held {
+			a, b := values.FindAllString(text, -1), values.FindAllString(english[key], -1)
+			slices.Sort(a)
+			slices.Sort(b)
+			if text == "" || !slices.Equal(a, b) {
+				t.Errorf("%s: the text %q is empty or has other values than the English one", name, key)
+			}
+		}
+	}
+
+	// Every text the page names exists, and so does one for every error of the server and every state of a printer.
+	html, _ := fs.ReadFile(static, "static/index.html")
+	script, _ := fs.ReadFile(static, "static/app.js")
+	var used []string
+	for _, m := range regexp.MustCompile(`data-(?:text|label|example|alt)="([^"]+)"`).FindAllStringSubmatch(string(html), -1) {
+		used = append(used, m[1])
+	}
+	for _, m := range regexp.MustCompile(`say\("([^"]+)"`).FindAllStringSubmatch(string(script), -1) {
+		used = append(used, m[1])
+	}
+	for _, f := range []string{"web.go", "../fleet/fleet.go", "../printer/printer.go"} {
+		source, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, m := range regexp.MustCompile(`fault\.New\(fault\.\w+, "([^"]+)"`).FindAllStringSubmatch(string(source), -1) {
+			used = append(used, "error."+m[1])
+		}
+	}
+	for _, s := range []printer.State{printer.Offline, printer.Unknown, printer.Idle, printer.Preparing, printer.Printing, printer.Paused, printer.Finished, printer.Failed} {
+		used = append(used, "state."+string(s))
+	}
+	for _, key := range used {
+		if english[key] == "" {
+			t.Errorf("the text %q is missing in the languages", key)
+		}
+	}
+}
