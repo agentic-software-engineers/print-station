@@ -6,13 +6,13 @@
 </p>
 
 <p align="center">
-  <img src="internal/web/static/mark.svg" alt="print-station logo" width="170">
+  <img src="https://raw.githubusercontent.com/agentic-software-engineers/artwork/main/projects/print-station/logo/mark/color.svg" alt="print-station logo" width="170">
 </p>
 
 <h1 align="center">print-station</h1>
 
 <p align="center">
-  <b>One simple page for the 3D printers at home.</b>
+  <b>Open the page. Pick the file. Get the print.</b>
 </p>
 
 Print Station runs in your home network and shows what your printers are doing, with a picture of their camera. It keeps your sliced files, lists the ones on the printer, and shows each in 3D, layer by layer. A click starts the print, after a look at the bed. People open the page with one shared password. Programs use the same functions through an interface with a token.
