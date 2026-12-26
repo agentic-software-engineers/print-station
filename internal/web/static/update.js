@@ -1,6 +1,6 @@
 // A newer version: the hint in the menu, and the update in the settings.
 
-import { $, ask, attempt, say, wait } from "./core.js";
+import { $, ask, attempt, during, say, wait } from "./core.js";
 
 let version = "";
 let newer = "";
@@ -12,6 +12,7 @@ export function drawUpdate() {
   $("#open-update").hidden = !newer;
   $("#update-go").hidden = !newer;
   const text = running ? "update.wait" : newer ? "update.newer" : checked ? "update.newest" : "update.current";
+  $("#update-state").setAttribute("aria-busy", String(running));
   $("#update-state").textContent = say(text, { version, newer });
   for (const button of [$("#update-go"), $("#update-check")]) button.disabled = running;
 }
@@ -31,7 +32,7 @@ export function hideUpdate() {
 $("#update-check").addEventListener("click", () => attempt($("#update-error"), async () => {
   $("#update-check").disabled = true;
   try {
-    ({ newer } = await ask("POST", "api/update/check"));
+    ({ newer } = await during($("#update-check"), "", () => ask("POST", "api/update/check")));
     checked = true;
   } finally {
     drawUpdate();

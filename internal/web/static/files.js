@@ -1,6 +1,6 @@
 // The files that can be printed: the list, bringing in new ones, and the look at one of them.
 
-import { $, ask, askTwice, attempt, say, show } from "./core.js";
+import { $, ask, askTwice, attempt, during, say, show } from "./core.js";
 import { offerPrint } from "./print.js";
 
 let files = [];
@@ -41,18 +41,22 @@ export function drawFiles() {
 
 // Bringing in files
 
+// stay lets the browser ask before the page closes, since the files come from this device.
+const stay = (event) => event.preventDefault();
+
 async function bring(chosen) {
   const label = $("#bring span");
   const input = $("#bring input");
   input.disabled = true;
-  label.textContent = say("files.wait");
+  addEventListener("beforeunload", stay);
   let last;
-  await attempt($("#files-error"), async () => {
+  await attempt($("#files-error"), () => during(label, say("files.wait"), async () => {
     for (const file of chosen) {
       if (file.size > 200 * 1024 * 1024) throw new Error("file_too_large");
       last = await ask("POST", `api/files?name=${encodeURIComponent(file.name)}`, file);
     }
-  });
+  }));
+  removeEventListener("beforeunload", stay);
   input.disabled = false;
   input.value = "";
   label.textContent = say("files.add");
@@ -153,6 +157,7 @@ async function view() {
   const layers = $("#layers");
   const hint = document.createElement("p");
   hint.textContent = say("files.view.wait");
+  hint.setAttribute("aria-busy", "true");
   place.replaceChildren(hint);
   layers.hidden = true;
   $("#extras").hidden = true;
@@ -200,6 +205,7 @@ async function view() {
     const image = new Image();
     image.alt = opened.file.name;
     image.onerror = () => {
+      hint.removeAttribute("aria-busy");
       hint.textContent = say("files.view.none");
       place.replaceChildren(hint);
     };

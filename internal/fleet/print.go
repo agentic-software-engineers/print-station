@@ -17,6 +17,9 @@ import (
 // transferTimeout is how long copying a file to or from a printer may take.
 const transferTimeout = 15 * time.Minute
 
+// actionTimeout is how long anything else a printer does may take.
+const actionTimeout = time.Minute
+
 // ending is the ending of sliced files.
 const ending = ".gcode.3mf"
 
@@ -61,6 +64,9 @@ func (f *Fleet) Stored(ctx context.Context, id string) ([]printer.Stored, error)
 
 // Fetch copies a file from the storage of a printer into the library. A file that is there already is not copied again.
 func (f *Fleet) Fetch(ctx context.Context, id, from string, files *library.Library) (library.File, error) {
+	// The copy goes on when the page that asked for it closes.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), transferTimeout)
+	defer cancel()
 	p, err := f.get(id)
 	if err != nil {
 		return library.File{}, err
@@ -85,8 +91,6 @@ func (f *Fleet) Fetch(ctx context.Context, id, from string, files *library.Libra
 				return file, nil
 			}
 		}
-		ctx, cancel := context.WithTimeout(ctx, transferTimeout)
-		defer cancel()
 		out, in := io.Pipe()
 		go func() { in.CloseWithError(p.Fetch(ctx, from, in)) }()
 		file, err := files.Add(path.Base(from), out)
@@ -119,6 +123,8 @@ func (f *Fleet) Download(ctx context.Context, id, from string, tell func(size in
 
 // Delete removes a file from the storage of a printer. A printer that prints may still need its files.
 func (f *Fleet) Delete(ctx context.Context, id, name string) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), actionTimeout)
+	defer cancel()
 	p, err := f.get(id)
 	if err != nil {
 		return err
@@ -238,6 +244,8 @@ func same(file library.File, s printer.Stored) bool {
 
 // Act pauses, resumes or stops the print of a printer.
 func (f *Fleet) Act(ctx context.Context, id, action string) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), actionTimeout)
+	defer cancel()
 	p, err := f.get(id)
 	if err != nil {
 		return err
