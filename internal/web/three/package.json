@@ -6,7 +6,7 @@
     "build": "esbuild three.js --bundle --minify --format=esm --legal-comments=inline --outfile=../static/lib/three.js"
   },
   "devDependencies": {
-    "esbuild": "0.28.1",
+    "esbuild": "0.28.2",
     "three": "0.188.0"
   }
 }
