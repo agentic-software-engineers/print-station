@@ -31,6 +31,7 @@ async function speak(code) {
     select.replaceChildren(...state.languages.map(({ code: value, name }) => new Option(name, value, false, value === code)));
   }
   $("#makers").replaceChildren(...state.makers.map(({ type, name }) => new Option(name, type)));
+  drawMakerHint();
   $("#version").textContent = say("settings.version", { version: state.version });
   draw();
   drawList();
@@ -372,6 +373,12 @@ onSend("#add", async (values, button) => {
   await loadPrinters();
   location.hash = id;
 });
+
+// drawMakerHint shows only what matters for the printers of the chosen maker.
+function drawMakerHint() {
+  for (const hint of document.querySelectorAll("[data-maker]")) hint.hidden = hint.dataset.maker !== $("#makers").value;
+}
+$("#makers").addEventListener("change", drawMakerHint);
 
 $("#add-cancel").addEventListener("click", () => {
   adding = false;

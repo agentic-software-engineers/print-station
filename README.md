@@ -33,7 +33,7 @@ The settings and your files are in `~/.config/print-station`, which only its own
 |---|---|---|---|
 | **Bambu Lab** | yes, tested with the A1 mini | A1 and P1 series | yes, needs a card in the printer |
 
-Print Station reaches a Bambu Lab printer on the ports 990, 2024, 6000 and 8883. Printers with newer firmware take a print only while their developer mode is on.
+Print Station reaches a Bambu Lab printer on the ports 990, 2024, 6000 and 8883. Set the printer to LAN only: in cloud mode it may show its status but take no commands. Newer firmware also needs the developer mode for that.
 
 ## Interface
 

@@ -28,6 +28,7 @@
   "add.go": "Verbinden",
   "add.wait": "Verbinde …",
   "add.maker": "Hersteller",
+  "add.maker.bambu": "Stelle den Drucker auf „Nur LAN“, sonst lässt er sich von hier vielleicht nicht steuern. Neuere Firmware braucht dazu den Entwicklermodus. Über die Bambu-Cloud ist er dann nicht mehr erreichbar.",
   "state.offline": "Der Drucker ist aus oder nicht erreichbar",
   "state.unknown": "Verbinde mit dem Drucker …",
   "state.idle": "Der Drucker ist bereit",

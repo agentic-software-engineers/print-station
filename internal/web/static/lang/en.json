@@ -28,6 +28,7 @@
   "add.go": "Connect",
   "add.wait": "Connecting …",
   "add.maker": "Maker",
+  "add.maker.bambu": "Set the printer to “LAN only”, or it may not take commands from here. Newer firmware also needs the developer mode. The printer is then out of reach for the Bambu cloud.",
   "state.offline": "The printer is off or out of reach",
   "state.unknown": "Connecting to the printer …",
   "state.idle": "The printer is ready",
