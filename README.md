@@ -54,8 +54,6 @@ To run it from the source instead, use `go run ./cmd/print-station serve`.
 |---|---|---|---|
 | **Bambu Lab** | yes, tested with the A1 mini | A1 and P1 series | yes, needs a card in the printer |
 
-Print Station reaches a Bambu Lab printer on the ports 990, 2024, 6000 and 8883. Set the printer to LAN only: in cloud mode it may show its status but take no commands. Newer firmware also needs the developer mode for that.
-
 ## Interface
 
 Create a token in the settings of the page and send it along.
