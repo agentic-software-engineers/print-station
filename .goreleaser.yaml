@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://goreleaser.com/static/schema.json
-# Builds the program for every release and attaches it to the draft release-please made, together with the installer.
+# Builds the program for every release and attaches it to the draft release-please made, together with the installer and
+# the licenses of the works it contains.
 version: 2
 
 builds:
@@ -26,6 +27,7 @@ checksum:
   name_template: checksums.txt
   extra_files:
     - glob: ./install.sh
+    - glob: ./THIRD_PARTY_LICENSES.txt
 
 # The notes are the ones of release-please.
 changelog:
@@ -39,3 +41,4 @@ release:
   use_existing_draft: true
   extra_files:
     - glob: ./install.sh
+    - glob: ./THIRD_PARTY_LICENSES.txt
