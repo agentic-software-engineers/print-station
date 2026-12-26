@@ -23,7 +23,7 @@ Print Station runs in your home network and shows what your printers are doing, 
 go run ./cmd/print-station serve
 ```
 
-Open `http://localhost:8080` and follow the page. It asks for the setup code from the terminal, a new password, and the IP address and access code of your printer.
+Open the address it prints, from any device in your home network, and follow the page. It asks for the setup code from the terminal, a new password, and the IP address and access code of your printer.
 
 The settings and your files are in `~/.config/print-station`, which only its owner can read. `PRINT_STATION_HOME` names another folder. Keep the page inside your home network: it speaks plain HTTP.
 

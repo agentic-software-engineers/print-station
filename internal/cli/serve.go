@@ -64,7 +64,7 @@ func serve(ctx context.Context, out io.Writer, listener net.Listener, store *con
 		Handler: page.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute,
 	}
 	_, portText, _ := net.SplitHostPort(listener.Addr().String())
-	_, _ = fmt.Fprintf(out, "Print Station runs on port %s: http://localhost:%s\n", portText, portText)
+	_, _ = fmt.Fprintf(out, "Print Station runs at http://%s\n", net.JoinHostPort(ownHost(ctx), portText))
 	if code := page.SetupCode(); code != "" {
 		_, _ = fmt.Fprintf(out, "Open the page to set it up. The setup code is %s\n", code)
 	}
@@ -79,4 +79,15 @@ func serve(ctx context.Context, out io.Writer, listener net.Listener, store *con
 	closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
 	return server.Shutdown(closing)
+}
+
+// ownHost is the address other devices at home reach this one at, or localhost without a network.
+func ownHost(ctx context.Context) string {
+	// Nothing is sent: a UDP connection only picks the network card that leads out. The address is one for examples.
+	conn, err := new(net.Dialer).DialContext(ctx, "udp4", "192.0.2.1:9")
+	if err != nil {
+		return "localhost"
+	}
+	defer func() { _ = conn.Close() }()
+	return conn.LocalAddr().(*net.UDPAddr).IP.String()
 }
