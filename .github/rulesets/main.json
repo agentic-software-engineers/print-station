@@ -68,6 +68,9 @@
           },
           {
             "context": "go-test"
+          },
+          {
+            "context": "install"
           }
         ]
       }
