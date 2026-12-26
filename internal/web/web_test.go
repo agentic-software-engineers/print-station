@@ -188,7 +188,9 @@ func TestTheTokenLooksButChangesNoSettings(t *testing.T) {
 		}
 		return got.Token
 	}
+	p.want("GET", "/api/token", "", 200, `"exists":false`)
 	old, token := renew(), renew()
+	p.want("GET", "/api/token", "", 200, `"exists":true`)
 
 	program := &page{t: t, server: p.server, handler: p.handler, cookies: map[string]string{}}
 	program.want("GET", "/api/printers", "", 401, "sign_in")
@@ -201,6 +203,13 @@ func TestTheTokenLooksButChangesNoSettings(t *testing.T) {
 	program.want("POST", "/api/token", "", 401, "sign_in")
 	program.want("POST", "/api/printers", `{}`, 401, "sign_in")
 	program.want("DELETE", "/api/printers/mini", "", 401, "sign_in")
+	program.want("DELETE", "/api/token", "", 401, "sign_in")
+
+	p.want("DELETE", "/api/token", "", 200, "")
+	p.want("GET", "/api/token", "", 200, `"exists":false`)
+	program.want("GET", "/api/printers", "", 401, "sign_in")
+	program.token = ""
+	program.want("GET", "/api/printers", "", 401, "sign_in")
 }
 
 func TestAProgramBringsAndTakesAwayFiles(t *testing.T) {

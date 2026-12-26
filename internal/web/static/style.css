@@ -40,8 +40,9 @@ main { padding-bottom: 48px; }
 [data-mark="wait"] { --mark: var(--wait); }
 [data-mark="help"] { --mark: var(--error); }
 [data-mark="off"] { --mark: var(--off); }
-#tabs a[data-mark]::before, .state::before { content: ""; flex: none; width: .65em; height: .65em; border-radius: 50%; background: var(--mark); }
-.state { display: flex; align-items: center; gap: 12px; }
+#tabs a[data-mark]::before, .state::before, #token-state::before { content: ""; flex: none; width: .65em; height: .65em; border-radius: 50%; background: var(--mark); }
+.state, #token-state { display: flex; align-items: center; gap: 12px; }
+dialog .row { flex-wrap: wrap; }
 
 .welcome { text-align: center; padding-block: 36px; }
 /* The large logo of these forms is enough. */

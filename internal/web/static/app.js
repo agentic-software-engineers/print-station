@@ -37,6 +37,7 @@ async function speak(code) {
   draw();
   drawList();
   usePrinters(printers);
+  if ($("#settings").open) await attempt($("#settings > .error"), loadToken);
 }
 
 for (const select of [$("#language"), $("#language-top")]) {
@@ -344,6 +345,7 @@ $("#open-settings").addEventListener("click", () => {
   drawList();
   show($("#settings > .error"));
   $("#settings").showModal();
+  attempt($("#settings > .error"), loadToken);
 });
 $("#close-settings").addEventListener("click", () => $("#settings").close());
 $("#settings").addEventListener("close", () => {
@@ -356,11 +358,36 @@ $("#open-add").addEventListener("click", () => {
   draw();
   $("#add input").focus();
 });
-$("#new-token").addEventListener("click", () => attempt($("#settings > .error"), async () => {
-  $("#token input").value = (await ask("POST", "api/token")).token;
-  $("#token").hidden = false;
-  $("#token input").select();
-}));
+async function newToken() {
+  await attempt($("#settings > .error"), async () => {
+    $("#token input").value = (await ask("POST", "api/token")).token;
+    $("#token").hidden = false;
+    await loadToken();
+    $("#token input").select();
+  });
+}
+
+// loadToken shows whether programs have access. Replacing or deleting a token takes a second press, since the programs
+// with the old one lose their access.
+async function loadToken() {
+  const { exists } = await ask("GET", "api/token");
+  $("#token-state").textContent = say(exists ? "settings.token.exists" : "settings.token.none");
+  $("#token-state").dataset.mark = exists ? "good" : "off";
+  const make = $("#new-token");
+  make.textContent = say(exists ? "settings.token.replace" : "settings.token.new");
+  if (exists) askTwice(make, say("settings.token.replace.sure"), newToken);
+  else make.onclick = newToken;
+  const remove = $("#remove-token");
+  remove.hidden = !exists;
+  remove.textContent = say("settings.token.remove");
+  askTwice(remove, say("settings.token.remove.sure"), () => attempt($("#settings > .error"), async () => {
+    await ask("DELETE", "api/token");
+    $("#token").hidden = true;
+    $("#token input").value = "";
+    await loadToken();
+  }));
+}
+
 $("#logout").addEventListener("click", () => attempt($("#settings > .error"), async () => {
   await ask("POST", "api/logout");
   $("#settings").close();

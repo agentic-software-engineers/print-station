@@ -198,11 +198,15 @@
     <section>
       <h3 data-text="settings.token"></h3>
       <p data-text="settings.token.text"></p>
+      <p id="token-state"></p>
       <div id="token" hidden>
         <p data-text="settings.token.once"></p>
         <input readonly data-label="settings.token">
       </div>
-      <button id="new-token" data-text="settings.token.new"></button>
+      <div class="row">
+        <button id="new-token"></button>
+        <button id="remove-token" hidden></button>
+      </div>
     </section>
     <section>
       <button id="logout" data-text="settings.logout"></button>

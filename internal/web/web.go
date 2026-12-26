@@ -131,7 +131,9 @@ func (s *Server) Handler() http.Handler {
 	handle("POST /api/setup", everyone, s.setup)
 	handle("POST /api/login", everyone, s.login)
 	handle("POST /api/logout", everyone, s.logout)
+	handle("GET /api/token", people, s.tokenState)
 	handle("POST /api/token", people, s.renewToken)
+	handle("DELETE /api/token", people, s.removeToken)
 	handle("POST /api/printers", people, s.addPrinter)
 	handle("DELETE /api/printers/{id}", people, s.removePrinter)
 	handle("GET /api/printers", programs, s.printers)
@@ -236,6 +238,19 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 	signOut(w, r)
+	return reply(w, http.StatusOK, map[string]any{})
+}
+
+// tokenState says whether there is a token. The token itself is not known here.
+func (s *Server) tokenState(w http.ResponseWriter, _ *http.Request) error {
+	return reply(w, http.StatusOK, map[string]any{"exists": s.store.Get().Token != ""})
+}
+
+// removeToken ends the access of all programs.
+func (s *Server) removeToken(w http.ResponseWriter, _ *http.Request) error {
+	if err := s.store.Update(func(c *config.Config) error { c.Token = ""; return nil }); err != nil {
+		return err
+	}
 	return reply(w, http.StatusOK, map[string]any{})
 }
 
