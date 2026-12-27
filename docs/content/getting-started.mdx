@@ -1,0 +1,46 @@
+---
+title: Getting started
+description: Install Print Station and add your first printer.
+---
+
+You need a computer with Linux that is always on, such as a small server or a Raspberry Pi with a 64-bit system, in the same network as the printer.
+
+<div className="fd-steps">
+<div className="fd-step">
+
+## Install it
+
+```sh
+curl -fsSL https://github.com/agentic-software-engineers/print-station/releases/latest/download/install.sh | sh
+```
+
+The installer checks the download, puts the program into `~/.local/bin`, and asks whether Print Station should run as a [service](./service.mdx). Say yes, and it starts by itself with the computer.
+
+</div>
+<div className="fd-step">
+
+## Open the page
+
+The installer prints the address of the page and a setup code. Open the address on any device in your home network, enter the code, and choose a password. Everyone at home uses this one password, and each device stays signed in.
+
+Without the service, start Print Station yourself, and it prints both as well:
+
+```sh
+print-station serve
+```
+
+</div>
+<div className="fd-step">
+
+## Add the printer
+
+Give the printer a name, and enter its IP address and its access code. The printer shows both in its network settings. The page also says which mode the printer has to be in.
+
+More printers follow in the settings.
+
+</div>
+</div>
+
+## Keep it at home
+
+The page speaks plain HTTP, so keep it inside your home network and do not open it to the internet.

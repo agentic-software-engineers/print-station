@@ -1,0 +1,43 @@
+---
+title: Service and updates
+description: Keep Print Station running and up to date.
+---
+
+## The service
+
+As a service, Print Station runs in the background and starts by itself with the computer, also while nobody is signed in.
+
+| Command | Effect |
+|---|---|
+| `print-station service status` | shows whether the service runs, the address, and the setup code until the setup is done |
+| `print-station service install` | installs the service, or gives it another port with `--port` |
+| `print-station service remove` | removes the service and keeps the program |
+| `print-station uninstall` | removes the service and the program |
+| `journalctl --user -u print-station` | shows what the service says |
+
+## Updates
+
+When it starts, Print Station asks GitHub once whether there is a newer version. If there is, a button appears beside the settings. **Look for updates** in the settings asks again at any time.
+
+**Update now** checks the download, puts it in place and starts Print Station again with the same settings. Prints go on in the printer. Only while a file is being copied to a printer, the update has to wait.
+
+The command of the installation updates it too, and keeps the port and all settings.
+
+## Options of the installer
+
+The options go behind the command:
+
+```sh
+curl -fsSL https://github.com/agentic-software-engineers/print-station/releases/latest/download/install.sh | sh -s -- --service --port 9000
+```
+
+| Option | Effect |
+|---|---|
+| `--service` | installs the service without asking |
+| `--no-service` | installs only the program |
+| `--port 9000` | the port of the service, 8080 without it |
+| `--version 1.0.0` | installs this version instead of the latest |
+
+## Where the data is
+
+The settings and your files are in `~/.config/print-station`, which only its owner can read. They stay when you update or uninstall Print Station. `PRINT_STATION_HOME` names another folder.
