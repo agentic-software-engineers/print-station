@@ -3,8 +3,10 @@ package web
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	"embed"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"io"
@@ -15,6 +17,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	printstation "github.com/agentic-software-engineers/print-station"
@@ -27,6 +30,9 @@ import (
 
 //go:embed static
 var static embed.FS
+
+// stalled is how long someone may take nothing of a download, or send nothing of an upload.
+const stalled = 30 * time.Second
 
 // shortest is the fewest characters a password has.
 const shortest = 8
@@ -164,8 +170,32 @@ func (s *Server) Handler() http.Handler {
 	if err != nil {
 		panic(err) // The folder is part of the program.
 	}
-	mux.Handle("GET /", http.FileServerFS(files))
+	mux.Handle("GET /", tagged(files))
 	return guarded(mux)
+}
+
+// tagged serves the files of the page. They have no date, so a hash over all of them tells the browser whether the
+// ones it has are still the right ones.
+func tagged(files fs.FS) http.Handler {
+	sum := sha256.New()
+	err := fs.WalkDir(files, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(files, name)
+		_, _ = sum.Write(data)
+		return err
+	})
+	if err != nil {
+		panic(err) // The files are part of the program.
+	}
+	tag := `"` + hex.EncodeToString(sum.Sum(nil)) + `"`
+	next := http.FileServerFS(files)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("ETag", tag)
+		next.ServeHTTP(w, r)
+	})
 }
 
 // guarded tells the browser to load nothing from elsewhere and turns down changes that come from other pages.
@@ -230,7 +260,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	signIn(w, r, s.store.Get())
-	return reply(w, http.StatusOK, map[string]any{})
+	return done(w, nil)
 }
 
 func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
@@ -247,12 +277,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 	}
 	s.guard.right(r)
 	signIn(w, r, c)
-	return reply(w, http.StatusOK, map[string]any{})
+	return done(w, nil)
 }
 
 func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
 	signOut(w, r)
-	return reply(w, http.StatusOK, map[string]any{})
+	return done(w, nil)
 }
 
 // tokenState says whether there is a token. The token itself is not known here.
@@ -262,10 +292,7 @@ func (s *Server) tokenState(w http.ResponseWriter, _ *http.Request) error {
 
 // removeToken ends the access of all programs.
 func (s *Server) removeToken(w http.ResponseWriter, _ *http.Request) error {
-	if err := s.store.Update(func(c *config.Config) error { c.Token = ""; return nil }); err != nil {
-		return err
-	}
-	return reply(w, http.StatusOK, map[string]any{})
+	return done(w, s.store.Update(func(c *config.Config) error { c.Token = ""; return nil }))
 }
 
 // renewToken makes a new token and shows it this one time. The old one ends.
@@ -316,10 +343,7 @@ func (s *Server) addPrinter(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) removePrinter(w http.ResponseWriter, r *http.Request) error {
-	if err := s.fleet.Remove(r.PathValue("id")); err != nil {
-		return err
-	}
-	return reply(w, http.StatusOK, map[string]any{})
+	return done(w, s.fleet.Remove(r.PathValue("id")))
 }
 
 func (s *Server) stored(w http.ResponseWriter, r *http.Request) error {
@@ -344,16 +368,14 @@ func (s *Server) fetch(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (s *Server) deleteStored(w http.ResponseWriter, r *http.Request) error {
-	if err := s.fleet.Delete(r.Context(), r.PathValue("id"), r.URL.Query().Get("path")); err != nil {
-		return err
-	}
-	return reply(w, http.StatusOK, map[string]any{})
+	return done(w, s.fleet.Delete(r.Context(), r.PathValue("id"), r.URL.Query().Get("path")))
 }
 
 // download sends a file on a printer to the one who asks, without keeping it.
 func (s *Server) download(w http.ResponseWriter, r *http.Request) error {
 	from := r.URL.Query().Get("path")
-	out := &begun{Writer: w}
+	control := http.NewResponseController(w)
+	out := &begun{Writer: w, control: control}
 	err := s.fleet.Download(r.Context(), r.PathValue("id"), from, func(size int64) {
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(from)}))
@@ -364,6 +386,8 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) error {
 		slog.Error("send a file of a printer", "error", err)
 		panic(http.ErrAbortHandler)
 	}
+	// The connection may serve other requests after this one.
+	_ = control.SetWriteDeadline(time.Time{})
 	if err != nil {
 		w.Header().Del("Content-Disposition")
 		w.Header().Del("Content-Length")
@@ -371,14 +395,17 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) error {
 	return err
 }
 
-// begun knows whether something was written.
+// begun knows whether something was written. It gives up on someone who takes nothing any more, since the storage of the
+// printer waits meanwhile.
 type begun struct {
 	io.Writer
-	yes bool
+	control *http.ResponseController
+	yes     bool
 }
 
 func (b *begun) Write(p []byte) (int, error) {
 	b.yes = true
+	_ = b.control.SetWriteDeadline(time.Now().Add(stalled)) // The writers of tests have none.
 	return b.Writer.Write(p)
 }
 
@@ -390,18 +417,12 @@ func (s *Server) print(w http.ResponseWriter, r *http.Request) error {
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	if err := s.fleet.Print(r.Context(), r.PathValue("id"), in.File, in.Plate, s.files); err != nil {
-		return err
-	}
-	return reply(w, http.StatusOK, map[string]any{})
+	return done(w, s.fleet.Print(r.Context(), r.PathValue("id"), in.File, in.Plate, s.files))
 }
 
 func (s *Server) act(action string) func(http.ResponseWriter, *http.Request) error {
 	return func(w http.ResponseWriter, r *http.Request) error {
-		if err := s.fleet.Act(r.Context(), r.PathValue("id"), action); err != nil {
-			return err
-		}
-		return reply(w, http.StatusOK, map[string]any{})
+		return done(w, s.fleet.Act(r.Context(), r.PathValue("id"), action))
 	}
 }
 
@@ -418,18 +439,35 @@ func (s *Server) addFile(w http.ResponseWriter, r *http.Request) error {
 	if r.ContentLength > library.SizeLimit {
 		return library.ErrTooLarge
 	}
-	file, err := s.files.Add(r.URL.Query().Get("name"), r.Body)
+	done, err := s.fleet.Copying()
 	if err != nil {
 		return err
 	}
+	defer done()
+	control := http.NewResponseController(w)
+	file, err := s.files.Add(r.URL.Query().Get("name"), &arriving{Reader: r.Body, control: control})
+	if err != nil {
+		// The deadline stays, or the server would wait for the rest before it answers.
+		return err
+	}
+	// The connection may serve other requests after this one.
+	_ = control.SetReadDeadline(time.Time{})
 	return reply(w, http.StatusCreated, file)
 }
 
+// arriving gives up on someone who sends nothing any more, since an update waits meanwhile.
+type arriving struct {
+	io.Reader
+	control *http.ResponseController
+}
+
+func (a *arriving) Read(p []byte) (int, error) {
+	_ = a.control.SetReadDeadline(time.Now().Add(stalled)) // The requests of tests have none.
+	return a.Reader.Read(p)
+}
+
 func (s *Server) removeFile(w http.ResponseWriter, r *http.Request) error {
-	if err := s.files.Remove(r.PathValue("id")); err != nil {
-		return err
-	}
-	return reply(w, http.StatusOK, map[string]any{})
+	return done(w, s.files.Remove(r.PathValue("id")))
 }
 
 func (s *Server) filePicture(w http.ResponseWriter, r *http.Request) error {
@@ -479,6 +517,14 @@ func reply(w http.ResponseWriter, status int, body any) error {
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(body)
 	return nil
+}
+
+// done answers with nothing but success, or passes on the error.
+func done(w http.ResponseWriter, err error) error {
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{})
 }
 
 // codes are the answers for the kinds of errors.

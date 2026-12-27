@@ -161,7 +161,7 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #print { width: 100%; }
 #print-not { text-align: center; }
 
-#sure[open] { display: grid; gap: 16px; }
+:is(#sure, #storage)[open] { display: grid; gap: 16px; }
 
 .actions button { flex: 1; min-height: 58px; }
 .facts h3 { color: var(--soft); }
@@ -169,7 +169,6 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 .icon:hover { border-color: var(--accent); }
 .icon.delete { color: var(--error); }
 .icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#storage[open] { display: grid; gap: 16px; }
 #storage li { flex-wrap: wrap; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
 #storage li > div:first-child { flex: 1; min-width: 0; display: grid; }
 #storage .yes { color: var(--error); }
@@ -178,10 +177,8 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #storage .question button { flex: 1; }
 .hint:empty { display: none; }
 .hint { color: var(--soft); }
-#plates { flex-wrap: wrap; }
-#looks { flex-wrap: wrap; }
-:is(#plates, #looks) [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-#view { height: min(52dvh, 460px); border-radius: 16px; overflow: hidden; background: radial-gradient(circle at 50% 45%, light-dark(#ffffff, #33464e), light-dark(#e3eef0, #182125)); display: grid; place-items: center; color: var(--soft); }
+:is(#plates, #looks) [aria-pressed="true"], #coin[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#view { position: relative; height: min(52dvh, 460px); border-radius: 16px; overflow: hidden; background: radial-gradient(circle at 50% 45%, light-dark(#ffffff, #33464e), light-dark(#e3eef0, #182125)); display: grid; place-items: center; color: var(--soft); }
 #stage { position: relative; min-height: 0; }
 #full { position: absolute; top: 10px; right: 10px; background: var(--card); }
 #layers { display: flex; align-items: center; gap: 14px; }
@@ -193,12 +190,10 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #legend li { padding: 0; gap: 8px; }
 #legend i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--soft); }
 #coin { min-height: 44px; }
-#coin[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 #look.full { width: 100%; max-width: none; height: 100dvh; max-height: none; border: 0; border-radius: 0; padding: 12px; grid-template-rows: minmax(0, 1fr) auto; }
 #look.full > :not(#stage, #layers) { display: none; }
 #look.full #view { height: 100%; }
 /* The canvas has a size of its own, which must not keep the view from shrinking. */
-#view { position: relative; }
 #view canvas { position: absolute; inset: 0; touch-action: none; cursor: grab; }
 #view img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
 input[type="range"] { padding: 0; border: 0; background: transparent; accent-color: var(--accent); }

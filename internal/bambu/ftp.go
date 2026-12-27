@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -116,7 +117,9 @@ func (s *storage) transfer(ctx context.Context, command string, use func(*tls.Co
 	if _, err := s.ask(command, "150", "125"); err != nil {
 		return err
 	}
-	if err := content.HandshakeContext(ctx); err != nil {
+	greeting, cancel := context.WithTimeout(ctx, connectTimeout)
+	defer cancel()
+	if err := content.HandshakeContext(greeting); err != nil {
 		return printer.ErrStorage
 	}
 	if err := use(content); err != nil {
@@ -191,17 +194,19 @@ func readLine(line string) (name string, size int64, ok bool) {
 // checkPath turns down what is no file to print in one of the folders. Nothing else on the card is touched.
 func checkPath(name string) error {
 	folder, file := path.Split(name)
-	for _, known := range folders {
-		if folder == known && strings.EqualFold(path.Ext(file), ".3mf") && !strings.ContainsAny(file, "\r\n\x00") {
-			return nil
-		}
+	if !slices.Contains(folders, folder) || !strings.EqualFold(path.Ext(file), ".3mf") || strings.ContainsAny(file, "\r\n\x00") {
+		return printer.ErrNoStored
 	}
-	return printer.ErrNoStored
+	return nil
 }
 
 // Stored lists the files to print on the card of the printer.
-func (p *Printer) Stored(ctx context.Context) ([]printer.Stored, error) {
-	return withStorage(ctx, p, func(s *storage) ([]printer.Stored, error) { return s.list(ctx) })
+func (p *Printer) Stored(ctx context.Context) (files []printer.Stored, err error) {
+	err = p.withStorage(ctx, func(s *storage) (err error) {
+		files, err = s.list(ctx)
+		return err
+	})
+	return files, err
 }
 
 // Fetch copies a file from the card of the printer.
@@ -209,13 +214,12 @@ func (p *Printer) Fetch(ctx context.Context, name string, to io.Writer) error {
 	if err := checkPath(name); err != nil {
 		return err
 	}
-	_, err := withStorage(ctx, p, func(s *storage) (struct{}, error) {
-		return struct{}{}, s.transfer(ctx, "RETR "+name, func(content *tls.Conn) error {
+	return p.withStorage(ctx, func(s *storage) error {
+		return s.transfer(ctx, "RETR "+name, func(content *tls.Conn) error {
 			_, err := io.Copy(to, content)
 			return err
 		})
 	})
-	return err
 }
 
 // Send copies a file to the card of the printer and gives its path there.
@@ -224,12 +228,16 @@ func (p *Printer) Send(ctx context.Context, name string, content io.Reader) (str
 	if err := checkPath(to); err != nil {
 		return "", err
 	}
-	return withStorage(ctx, p, func(s *storage) (string, error) {
-		return to, s.transfer(ctx, "STOR "+to, func(out *tls.Conn) error {
+	err := p.withStorage(ctx, func(s *storage) error {
+		return s.transfer(ctx, "STOR "+to, func(out *tls.Conn) error {
 			_, err := io.Copy(out, content)
 			return err
 		})
 	})
+	if err != nil {
+		return "", err
+	}
+	return to, nil
 }
 
 // Delete removes a file from the card of the printer.
@@ -237,28 +245,30 @@ func (p *Printer) Delete(ctx context.Context, name string) error {
 	if err := checkPath(name); err != nil {
 		return err
 	}
-	_, err := withStorage(ctx, p, func(s *storage) (string, error) { return s.ask("DELE "+name, "250") })
-	return err
+	return p.withStorage(ctx, func(s *storage) error {
+		_, err := s.ask("DELE "+name, "250")
+		return err
+	})
 }
 
 // withStorage uses the card. One connection at a time is enough for a small printer.
-func withStorage[T any](ctx context.Context, p *Printer, use func(*storage) (T, error)) (T, error) {
-	var none T
-	p.card.Lock()
-	defer p.card.Unlock()
+func (p *Printer) withStorage(ctx context.Context, use func(*storage) error) error {
+	select {
+	case p.card <- struct{}{}:
+		defer func() { <-p.card }()
+	case <-ctx.Done():
+		return errors.Join(printer.ErrStorage, ctx.Err())
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	s, err := openStorage(ctx, p.address)
 	if err != nil {
-		return none, err
+		return err
 	}
 	defer s.close()
-	got, err := use(s)
-	if err != nil {
-		if ctx.Err() != nil {
-			return none, errors.Join(printer.ErrStorage, ctx.Err())
-		}
-		return none, err
+	err = use(s)
+	if err != nil && ctx.Err() != nil {
+		return errors.Join(printer.ErrStorage, ctx.Err())
 	}
-	return got, nil
+	return err
 }

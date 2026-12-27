@@ -1,9 +1,7 @@
 // A worker that reads G-code and gives the lines of plastic in it: where each begins and ends, and how thick it is.
 
-// Every line of plastic takes this many numbers: x, y and z of both ends, its width, its height, and the
-// number of its filament, or REMOVED for what comes off after the print.
-const PARTS = 9;
-const REMOVED = -1;
+import { PARTS, REMOVED } from "./line.js";
+
 // Above this count only what can be seen from outside is kept.
 const LIMIT = 400_000;
 const INSIDE = /infill|inner wall|internal/i;
@@ -24,7 +22,8 @@ class Lines {
   get count() { return this.length / PARTS; }
 }
 
-export function read(text, outsideOnly = false) {
+// read gives nothing when there are too many lines, unless only the ones outside are wanted.
+function read(text, outsideOnly = false) {
   const lines = new Lines();
   // ends[n] is the count of lines up to the top of layer n.
   const ends = [];
@@ -90,6 +89,7 @@ export function read(text, outsideOnly = false) {
         lines.add(from.X, from.Y, from.Z, point.X, point.Y, point.Z, width, height, removed ? REMOVED : filament);
         from = point;
       }
+      if (!outsideOnly && lines.count > LIMIT) return null;
     }
     Object.assign(at, to);
   }
@@ -125,8 +125,7 @@ self.onmessage = async ({ data: path }) => {
     const response = await fetch(path);
     if (!response.ok) throw new Error();
     const text = await response.text();
-    let model = read(text);
-    if (model.lines.length / PARTS > LIMIT) model = read(text, true);
+    const model = read(text) ?? read(text, true);
     if (!model.ends.length) throw new Error();
     self.postMessage(model, [model.lines.buffer]);
   } catch {

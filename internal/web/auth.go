@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"sync"
@@ -26,7 +27,10 @@ const (
 	rounds = 600_000
 	// tries is how many wrong answers a device may give before it waits.
 	tries = 10
-	pause = 10 * time.Minute
+	// networkTries is the same for all devices of a network with IPv6 together. It is higher, so one of them does not
+	// lock out the others.
+	networkTries = 100
+	pause        = 10 * time.Minute
 )
 
 // hashPassword is a salted hash of a password, as salt and key in one text.
@@ -106,7 +110,7 @@ func withToken(r *http.Request, c config.Config) bool {
 	return ok && c.Token != "" && subtle.ConstantTimeCompare([]byte(hashToken(token)), []byte(c.Token)) == 1
 }
 
-// guard counts the wrong answers of every device.
+// guard counts the wrong answers of every device, and of every network with IPv6.
 type guard struct {
 	mu     sync.Mutex
 	misses map[string]miss
@@ -121,29 +125,51 @@ type miss struct {
 func (g *guard) open(r *http.Request) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	for device, m := range g.misses {
+	for from, m := range g.misses {
 		if time.Since(m.last) > pause {
-			delete(g.misses, device)
+			delete(g.misses, from)
 		}
 	}
-	m := g.misses[device(r)]
-	if m.count >= tries {
+	device, network := origin(r)
+	if g.misses[device].count >= tries || network != "" && g.misses[network].count >= networkTries {
 		return false
 	}
-	g.misses[device(r)] = miss{count: m.count + 1, last: time.Now()}
+	g.count(device, 1)
+	if network != "" {
+		g.count(network, 1)
+	}
 	return true
 }
 
+// right forgets the wrong answers of a device, also in the count of its network.
 func (g *guard) right(r *http.Request) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	delete(g.misses, device(r))
+	device, network := origin(r)
+	if network != "" {
+		g.count(network, -g.misses[device].count)
+	}
+	delete(g.misses, device)
 }
 
-func device(r *http.Request) string {
+func (g *guard) count(from string, more int) {
+	g.misses[from] = miss{count: max(0, g.misses[from].count+more), last: time.Now()}
+}
+
+// origin is the device a request comes from, and its network with IPv6. There a device chooses freely among the
+// addresses of its network, so counting the devices alone would not stop it.
+func origin(r *http.Request) (device, network string) {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
-		return r.RemoteAddr
+		return r.RemoteAddr, ""
 	}
-	return host
+	address, err := netip.ParseAddr(host)
+	if err != nil {
+		return host, ""
+	}
+	address = address.Unmap().WithZone("")
+	if address.Is4() {
+		return address.String(), ""
+	}
+	return address.String(), netip.PrefixFrom(address, 64).Masked().String()
 }

@@ -2,6 +2,7 @@ package bambu
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"io"
@@ -23,6 +24,16 @@ const (
 	pictureLimit = 8 << 20
 )
 
+// shot is the next picture. Everyone who waits for it gets the same answer.
+type shot struct {
+	// done closes when the picture is there, or will not come.
+	done    chan struct{}
+	picture []byte
+	err     error
+}
+
+func newShot() *shot { return &shot{done: make(chan struct{})} }
+
 // camera keeps one connection open while someone watches, and shares its pictures.
 type camera struct {
 	address Address
@@ -33,11 +44,9 @@ type camera struct {
 	picture []byte
 	taken   time.Time
 	looked  time.Time
-	err     error
 	// stop ends the connection, and is nil while there is none.
 	stop context.CancelFunc
-	// next closes with the next picture, or when the connection ends.
-	next chan struct{}
+	next *shot
 }
 
 // look gives the newest picture, and waits for one when there is none.
@@ -47,7 +56,7 @@ func (c *camera) look(ctx context.Context) ([]byte, error) {
 	if c.stop == nil {
 		// The connection serves everyone, so it does not end with the request that started it.
 		streaming, stop := context.WithCancel(context.WithoutCancel(ctx))
-		c.stop, c.next, c.err = stop, make(chan struct{}), nil
+		c.stop, c.next = stop, newShot()
 		go c.watch(streaming, stop)
 	}
 	if time.Since(c.taken) < pictureAge {
@@ -57,16 +66,11 @@ func (c *camera) look(ctx context.Context) ([]byte, error) {
 	next := c.next
 	c.mu.Unlock()
 	select {
-	case <-next:
+	case <-next.done:
+		return next.picture, next.err
 	case <-ctx.Done():
 		return nil, printer.ErrNoPicture
 	}
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if c.err != nil {
-		return nil, c.err
-	}
-	return c.picture, nil
 }
 
 // watch takes in pictures until nobody looks any more, the connection breaks or close ends it.
@@ -101,13 +105,10 @@ func (c *camera) take(picture []byte) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.picture, c.taken = picture, time.Now()
-	close(c.next)
-	c.next = make(chan struct{})
-	patience := usualPatience
-	if c.patience != 0 {
-		patience = c.patience
-	}
-	if time.Since(c.looked) > patience {
+	c.next.picture = picture
+	close(c.next.done)
+	c.next = newShot()
+	if time.Since(c.looked) > cmp.Or(c.patience, usualPatience) {
 		c.stop = nil
 		return false
 	}
@@ -118,8 +119,8 @@ func (c *camera) take(picture []byte) bool {
 func (c *camera) end(err error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.err, c.stop = err, nil
-	close(c.next)
+	c.next.err, c.stop = err, nil
+	close(c.next.done)
 }
 
 func (c *camera) close() {

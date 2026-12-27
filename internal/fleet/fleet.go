@@ -71,22 +71,28 @@ type View struct {
 	Status printer.Status `json:"status"`
 }
 
+// connection is an open connection to a printer. All entries that reach it the same way share it.
+type connection struct {
+	printer.Printer
+	// starting is held while a print is started or a file is deleted. Connections to the same printer at different
+	// addresses share it.
+	starting *sync.Mutex
+}
+
 // Fleet is every printer with its connection.
 type Fleet struct {
 	store  *config.Store
 	makers map[string]Maker
 
 	mu   sync.RWMutex
-	open map[string]printer.Printer
-	// starts holds a lock for every connection that a print was started on.
-	starts sync.Map
-	// sending is held by every print while it is brought to its printer, and wholly by an update.
+	open map[string]*connection
+	// sending is held by every file on its way to a printer or into the library, and wholly by an update.
 	sending sync.RWMutex
 }
 
 // Open connects to every printer of the settings.
 func Open(store *config.Store, makers map[string]Maker) (*Fleet, error) {
-	f := &Fleet{store: store, makers: makers, open: map[string]printer.Printer{}}
+	f := &Fleet{store: store, makers: makers, open: map[string]*connection{}}
 	for _, p := range store.Get().Printers {
 		maker, ok := makers[p.Type]
 		if !ok {
@@ -128,22 +134,21 @@ func (f *Fleet) serialOf(p config.Printer) (string, bool) {
 	return "", false
 }
 
-// connect opens a connection. A printer that is there more than once has one connection for all its entries, so every
-// entry knows about a print that was started on another. The caller holds the lock.
-func (f *Fleet) connect(maker Maker, p config.Printer) printer.Printer {
+// connect opens a connection. A printer that is there more than once has one connection for all entries with the same
+// address and code, so each knows about a print that was started on another. The caller holds the lock.
+func (f *Fleet) connect(maker Maker, p config.Printer) *connection {
+	starting := new(sync.Mutex)
 	for _, held := range f.store.Get().Printers {
 		open, ok := f.open[held.ID]
-		held.ID, held.Name = p.ID, p.Name
-		if ok && held == p {
+		if !ok || held.Type != p.Type || held.Serial != p.Serial {
+			continue
+		}
+		if held.Host == p.Host && held.AccessCode == p.AccessCode {
 			return open
 		}
+		starting = open.starting
 	}
-	return maker.Connect(p)
-}
-
-func (f *Fleet) starting(p printer.Printer) *sync.Mutex {
-	lock, _ := f.starts.LoadOrStore(p, new(sync.Mutex))
-	return lock.(*sync.Mutex)
+	return &connection{Printer: maker.Connect(p), starting: starting}
 }
 
 // Close ends every connection.
@@ -249,7 +254,6 @@ func (f *Fleet) Remove(id string) error {
 		}
 	}
 	open.Close()
-	f.starts.Delete(open)
 	return nil
 }
 

@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agentic-software-engineers/print-station/internal/library/librarytest"
 )
@@ -104,5 +105,42 @@ func TestTitle(t *testing.T) {
 		if got := Title(name); got != want {
 			t.Errorf("Title(%q) = %q, want %q", name, got, want)
 		}
+	}
+}
+
+func TestAWeightThatIsNoNumberIsLeftOut(t *testing.T) {
+	f, err := add(t, Open(t.TempDir()), "a.3mf", map[string]string{
+		"Metadata/plate_2.gcode": "", "Metadata/slice_info.config": strings.ReplaceAll(about, "12.5", "nan"),
+	})
+	if err != nil || f.Plates[0].Grams != 0 || f.Plates[0].Seconds != 3660 {
+		t.Errorf("Add = %+v and %v, want the file without a weight", f, err)
+	}
+}
+
+func TestUnfinishedFilesAreClearedAway(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := add(t, Open(dir), "a.3mf", map[string]string{"Metadata/plate_1.gcode": ""}); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"/old.tmp", "/young.tmp"} {
+		if err := os.WriteFile(dir+name, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	long := time.Now().Add(-2 * abandoned)
+	if err := os.Chtimes(dir+"/old.tmp", long, long); err != nil {
+		t.Fatal(err)
+	}
+
+	files, err := Open(dir).List()
+
+	if err != nil || len(files) != 1 {
+		t.Errorf("the library has %d files and %v, want one", len(files), err)
+	}
+	if _, err := os.Stat(dir + "/old.tmp"); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the old unfinished file gives %v, want it gone", err)
+	}
+	if _, err := os.Stat(dir + "/young.tmp"); err != nil {
+		t.Errorf("the young unfinished file gives %v, want it left alone", err)
 	}
 }

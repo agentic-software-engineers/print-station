@@ -15,6 +15,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/agentic-software-engineers/print-station/internal/config"
 )
 
 // Name is the name of the service.
@@ -42,7 +44,7 @@ type Service struct {
 
 // New is the service of the user who runs this program.
 func New(out io.Writer) (*Service, error) {
-	config, err := os.UserConfigDir()
+	folder, err := os.UserConfigDir()
 	if err != nil {
 		return nil, err
 	}
@@ -56,7 +58,7 @@ func New(out io.Writer) (*Service, error) {
 			return nil, err
 		}
 	}
-	return &Service{Folder: filepath.Join(config, "systemd", "user"), User: who.Username, Out: out, Run: run, Ask: ask}, nil
+	return &Service{Folder: filepath.Join(folder, "systemd", "user"), User: who.Username, Out: out, Run: run, Ask: ask}, nil
 }
 
 func run(ctx context.Context, name string, args ...string) (string, error) {
@@ -75,6 +77,12 @@ func ask(ctx context.Context, name string, args ...string) error {
 	return cmd.Run()
 }
 
+// systemctl gives an order about the services of the user.
+func (s *Service) systemctl(ctx context.Context, args ...string) error {
+	_, err := s.Run(ctx, "systemctl", append([]string{"--user"}, args...)...)
+	return err
+}
+
 func (s *Service) path() string {
 	return filepath.Join(s.Folder, Name)
 }
@@ -87,8 +95,7 @@ func (s *Service) Installed() bool {
 
 // Active says whether the service runs.
 func (s *Service) Active(ctx context.Context) bool {
-	_, err := s.Run(ctx, "systemctl", "--user", "is-active", "--quiet", Name)
-	return err == nil
+	return s.systemctl(ctx, "is-active", "--quiet", Name) == nil
 }
 
 // Stop ends the service until it is started again. One that is not there has ended already.
@@ -96,8 +103,7 @@ func (s *Service) Stop(ctx context.Context) error {
 	if !s.Installed() {
 		return nil
 	}
-	_, err := s.Run(ctx, "systemctl", "--user", "stop", Name)
-	return err
+	return s.systemctl(ctx, "stop", Name)
 }
 
 // Start starts the service where it is installed.
@@ -105,8 +111,7 @@ func (s *Service) Start(ctx context.Context) error {
 	if !s.Installed() {
 		return nil
 	}
-	_, err := s.Run(ctx, "systemctl", "--user", "start", Name)
-	return err
+	return s.systemctl(ctx, "start", Name)
 }
 
 // Linger lets the services of the user run while nobody is signed in, from the start of the computer on. It gives
@@ -138,7 +143,7 @@ func (s *Service) Ready(ctx context.Context) error {
 	ctx, cancel := context.WithTimeout(ctx, busTimeout)
 	defer cancel()
 	for {
-		if _, err := s.Run(ctx, "systemctl", "--user", "show-environment"); err == nil {
+		if err := s.systemctl(ctx, "show-environment"); err == nil {
 			return nil
 		}
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -164,7 +169,7 @@ func (s *Service) Install(ctx context.Context, program, home string) error {
 		return err
 	}
 	for _, args := range [][]string{{"daemon-reload"}, {"enable", "--quiet", Name}, {"restart", Name}} {
-		if _, err := s.Run(ctx, "systemctl", append([]string{"--user"}, args...)...); err != nil {
+		if err := s.systemctl(ctx, args...); err != nil {
 			return err
 		}
 	}
@@ -174,7 +179,7 @@ func (s *Service) Install(ctx context.Context, program, home string) error {
 func unit(program, home string) string {
 	environment := ""
 	if home != "" {
-		environment = "Environment=" + quoted("PRINT_STATION_HOME="+home, false) + "\n"
+		environment = "Environment=" + quoted(config.HomeVariable+"="+home, false) + "\n"
 	}
 	return `[Unit]
 Description=Print Station, one simple page for the 3D printers at home
@@ -204,12 +209,11 @@ func (s *Service) Remove(ctx context.Context) error {
 	if !s.Installed() {
 		return nil
 	}
-	if _, err := s.Run(ctx, "systemctl", "--user", "disable", "--now", Name); err != nil {
+	if err := s.systemctl(ctx, "disable", "--now", Name); err != nil {
 		return err
 	}
 	if err := os.Remove(s.path()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	_, err := s.Run(ctx, "systemctl", "--user", "daemon-reload")
-	return err
+	return s.systemctl(ctx, "daemon-reload")
 }

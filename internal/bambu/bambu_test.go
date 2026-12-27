@@ -2,7 +2,9 @@ package bambu
 
 import (
 	"bytes"
+	"context"
 	"errors"
+	"net"
 	"slices"
 	"strings"
 	"testing"
@@ -193,5 +195,56 @@ func TestTheErrorsAreWrittenTheWayOfTheMaker(t *testing.T) {
 
 	if want := "0500-C011, HMS 0300-1000-0001-0007"; got != want {
 		t.Errorf("the errors are %q, want %q", got, want)
+	}
+}
+
+func TestAPictureThatFailsDoesNotTurnIntoAnOldOne(t *testing.T) {
+	c := &camera{picture: []byte("old"), next: newShot(), stop: func() {}}
+	got := make(chan error, 1)
+	go func() {
+		_, err := c.look(t.Context())
+		got <- err
+	}()
+	until(t, "someone waits", func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return !c.looked.IsZero()
+	})
+
+	c.end(printer.ErrNoPicture)
+	// The next one who looks starts anew before the first one gets to read the answer.
+	c.mu.Lock()
+	c.next, c.stop = newShot(), func() {}
+	c.mu.Unlock()
+
+	if err := <-got; !errors.Is(err, printer.ErrNoPicture) {
+		t.Errorf("look gives %v, want %v", err, printer.ErrNoPicture)
+	}
+}
+
+func TestTheWaitForTheCardEndsWithTheRequest(t *testing.T) {
+	p := &Printer{card: make(chan struct{}, 1)}
+	p.card <- struct{}{}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if _, err := p.Stored(ctx); !errors.Is(err, printer.ErrStorage) {
+		t.Errorf("Stored gives %v while another one uses the card, want %v", err, printer.ErrStorage)
+	}
+}
+
+func TestAPrinterThatSaysNothingIsUnreachable(t *testing.T) {
+	listener, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = listener.Close() }()
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+
+	_, err = Address{Host: "127.0.0.1"}.dial(ctx, listener.Addr().(*net.TCPAddr).Port)
+
+	if !errors.Is(err, printer.ErrUnreachable) {
+		t.Errorf("dial gives %v, want %v", err, printer.ErrUnreachable)
 	}
 }

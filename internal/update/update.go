@@ -25,7 +25,7 @@ import (
 )
 
 // releases is the address of the releases.
-var releases = "https://github.com/agentic-software-engineers/print-station/releases"
+const releases = "https://github.com/agentic-software-engineers/print-station/releases"
 
 // largest is the most bytes a program may have.
 const largest = 200 << 20

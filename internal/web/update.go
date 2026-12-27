@@ -38,5 +38,5 @@ func (s *Server) update(w http.ResponseWriter, r *http.Request) error {
 	}
 	// No print starts any more until the new version runs.
 	s.restart <- struct{}{}
-	return reply(w, http.StatusOK, map[string]string{})
+	return done(w, nil)
 }
