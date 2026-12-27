@@ -393,3 +393,26 @@ func TestEveryLanguageHasEveryText(t *testing.T) {
 		}
 	}
 }
+
+func TestTheBrowserKeepsTheFilesOfThePage(t *testing.T) {
+	p := open(t, t.TempDir())
+	ask := func(path, tag string) *httptest.ResponseRecorder {
+		r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+		r.Header.Set("If-None-Match", tag)
+		w := httptest.NewRecorder()
+		p.handler.ServeHTTP(w, r)
+		return w
+	}
+
+	first := ask("/app.js", "")
+	tag := first.Header().Get("ETag")
+	if first.Code != http.StatusOK || tag == "" || first.Header().Get("Cache-Control") != "no-cache" {
+		t.Fatalf("GET /app.js = %d with %v, want 200 with a tag to ask with each time", first.Code, first.Header())
+	}
+	if again := ask("/app.js", tag); again.Code != http.StatusNotModified || again.Body.Len() != 0 {
+		t.Errorf("GET /app.js with its tag = %d with %d bytes, want 304 with none", again.Code, again.Body.Len())
+	}
+	if missing := ask("/missing.js", tag); missing.Code != http.StatusNotFound {
+		t.Errorf("GET /missing.js = %d, want 404", missing.Code)
+	}
+}

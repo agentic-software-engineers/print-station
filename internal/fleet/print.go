@@ -34,7 +34,7 @@ var (
 	ErrUpdate = fault.New(fault.ErrExists, "update_runs", "Print Station is being updated")
 )
 
-func (f *Fleet) get(id string) (printer.Printer, error) {
+func (f *Fleet) get(id string) (*connection, error) {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	if open, ok := f.open[id]; ok {
@@ -71,34 +71,41 @@ func (f *Fleet) Fetch(ctx context.Context, id, from string, files *library.Libra
 	if err != nil {
 		return library.File{}, err
 	}
-	stored, err := p.Stored(ctx)
+	s, err := find(ctx, p, from)
 	if err != nil {
 		return library.File{}, err
+	}
+	if s.Size > library.SizeLimit {
+		return library.File{}, library.ErrTooLarge
 	}
 	held, err := files.List()
 	if err != nil {
 		return library.File{}, err
 	}
-	for _, s := range stored {
-		if s.Path != from {
-			continue
+	for _, file := range held {
+		if same(file, s) {
+			return file, nil
 		}
-		if s.Size > library.SizeLimit {
-			return library.File{}, library.ErrTooLarge
-		}
-		for _, file := range held {
-			if same(file, s) {
-				return file, nil
-			}
-		}
-		out, in := io.Pipe()
-		go func() { in.CloseWithError(p.Fetch(ctx, from, in)) }()
-		file, err := files.Add(path.Base(from), out)
-		// This ends a copy the library did not take to its end.
-		_ = out.Close()
-		return file, err
 	}
-	return library.File{}, printer.ErrNoStored
+	out, in := io.Pipe()
+	go func() { in.CloseWithError(p.Fetch(ctx, from, in)) }()
+	file, err := files.Add(path.Base(from), out)
+	// This ends a copy the library did not take to its end.
+	_ = out.Close()
+	return file, err
+}
+
+// find gives a file on the storage of a printer by its path.
+func find(ctx context.Context, p printer.Printer, at string) (printer.Stored, error) {
+	stored, err := p.Stored(ctx)
+	if err != nil {
+		return printer.Stored{}, err
+	}
+	i := slices.IndexFunc(stored, func(s printer.Stored) bool { return s.Path == at })
+	if i < 0 {
+		return printer.Stored{}, printer.ErrNoStored
+	}
+	return stored[i], nil
 }
 
 // Download copies a file from the storage of a printer to someone. The size is told before the first byte.
@@ -107,17 +114,13 @@ func (f *Fleet) Download(ctx context.Context, id, from string, tell func(size in
 	if err != nil {
 		return err
 	}
-	stored, err := p.Stored(ctx)
+	s, err := find(ctx, p, from)
 	if err != nil {
 		return err
 	}
-	at := slices.IndexFunc(stored, func(s printer.Stored) bool { return s.Path == from })
-	if at < 0 {
-		return printer.ErrNoStored
-	}
 	ctx, cancel := context.WithTimeout(ctx, transferTimeout)
 	defer cancel()
-	tell(stored[at].Size)
+	tell(s.Size)
 	return p.Fetch(ctx, from, to)
 }
 
@@ -129,11 +132,10 @@ func (f *Fleet) Delete(ctx context.Context, id, name string) error {
 	if err != nil {
 		return err
 	}
-	lock := f.starting(p)
-	if !lock.TryLock() {
+	if !p.starting.TryLock() {
 		return printer.ErrBusy
 	}
-	defer lock.Unlock()
+	defer p.starting.Unlock()
 	if err := free(p); err != nil {
 		return err
 	}
@@ -158,11 +160,10 @@ func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *
 	}
 	defer f.sending.RUnlock()
 	// Only one print at a time gets past here, and it looks at the state itself.
-	lock := f.starting(p)
-	if !lock.TryLock() {
+	if !p.starting.TryLock() {
 		return printer.ErrBusy
 	}
-	defer lock.Unlock()
+	defer p.starting.Unlock()
 	if err := free(p); err != nil {
 		return err
 	}

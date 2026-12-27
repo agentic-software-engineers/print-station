@@ -1,7 +1,7 @@
 // Starting a print: the button below a file, and the question whether the bed is empty.
 
-import { loadPicture } from "./camera.js";
-import { $, ask, attempt, say, show, wait } from "./core.js";
+import { loadPicture, noPicture } from "./camera.js";
+import { $, ask, attempt, during, say, show, wait } from "./core.js";
 
 let printers = [];
 let job = null;
@@ -55,9 +55,7 @@ $("#print").addEventListener("click", async () => {
   const dialog = $("#sure");
   const figure = $("figure", dialog);
   // The picture of another printer must not be left over.
-  $("img", figure).hidden = true;
-  $("figcaption", figure).hidden = false;
-  $("figcaption", figure).textContent = say("camera.wait");
+  noPicture(figure, say("camera.wait"));
   $("#sure-text").textContent = say("print.sure.text", { printer: printer.name, file: job.file.name });
   $("#sure-yes").onclick = () => start(printer, job);
   show($(".error", dialog));
@@ -73,19 +71,17 @@ function busy(on) {
   sending = on;
   $("#sure-yes").disabled = on;
   $("#sure-no").hidden = on;
-  $("#sure-yes").setAttribute("aria-busy", String(on));
-  $("#sure-yes").textContent = say(on ? "print.wait" : "print.yes");
 }
 
 async function start(printer, { file, plate }) {
   busy(true);
-  await attempt($("#sure .error"), async () => {
+  await attempt($("#sure .error"), () => during($("#sure-yes"), say("print.wait"), async () => {
     await ask("POST", `api/printers/${encodeURIComponent(printer.id)}/print`, { file: file.id, plate: plate.number });
     $("#sure").close();
     $("#look").close();
     location.hash = printer.id;
     scrollTo({ top: 0, behavior: "smooth" });
-  });
+  }));
   busy(false);
 }
 

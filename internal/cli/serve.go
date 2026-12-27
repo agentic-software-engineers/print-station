@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -60,23 +59,25 @@ var errRestart = errors.New("restart")
 
 // serve answers requests until the context ends or an update needs a new start.
 func serve(ctx context.Context, out io.Writer, listener net.Listener, home string, store *config.Store, updates *update.Updater) error {
+	// The server closes it as well, which does no harm.
+	defer func() { _ = listener.Close() }()
 	printers, err := fleet.Open(store, fleet.Makers)
 	if err != nil {
-		return errors.Join(err, listener.Close())
+		return err
 	}
 	defer printers.Close()
 	page, err := web.New(store, printers, library.Open(filepath.Join(home, "files")), updates)
 	if err != nil {
-		return errors.Join(err, listener.Close())
+		return err
 	}
 	server := &http.Server{
 		Handler: page.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute,
 	}
 	if err := keepCode(home, page.SetupCode()); err != nil {
-		return errors.Join(err, listener.Close())
+		return err
 	}
 	_, portText, _ := net.SplitHostPort(listener.Addr().String())
-	_, _ = fmt.Fprintf(out, "Print Station runs at http://%s\n", net.JoinHostPort(ownHost(ctx), portText))
+	sayAddress(ctx, out, portText)
 	if code := page.SetupCode(); code != "" {
 		sayCode(out, code)
 	}

@@ -1,6 +1,6 @@
 // The files that can be printed: the list, bringing in new ones, and the look at one of them.
 
-import { $, ask, askTwice, attempt, during, say, show } from "./core.js";
+import { $, ask, askTwice, attempt, during, press, say, show } from "./core.js";
 import { offerPrint } from "./print.js";
 
 let files = [];
@@ -59,7 +59,6 @@ async function bring(chosen) {
   removeEventListener("beforeunload", stay);
   input.disabled = false;
   input.value = "";
-  label.textContent = say("files.add");
   if (!last) return;
   await attempt($("#files-error"), loadFiles);
   if (chosen.length === 1) openFile(last);
@@ -109,7 +108,7 @@ function drawOpened() {
   plates.replaceChildren(...file.plates.map((one) => {
     const button = document.createElement("button");
     button.textContent = say("files.plate", { number: one.number });
-    button.setAttribute("aria-pressed", String(one === plate));
+    press(button, one === plate);
     button.addEventListener("click", () => {
       opened.plate = one;
       drawOpened();
@@ -140,7 +139,6 @@ function drawLegend() {
   }));
 }
 
-const press = (button, on) => button.setAttribute("aria-pressed", String(on));
 const pressed = (button) => button.getAttribute("aria-pressed") === "true";
 
 // fill lets the view take the whole screen. The page does it itself, since phones do not offer it to a part of a page.
@@ -194,6 +192,8 @@ async function view() {
       press(coin, !pressed(coin));
       preview.showCoin(pressed(coin));
     };
+    // The buttons outlive the view, and would keep all of its lines.
+    signal.addEventListener("abort", () => { slider.oninput = play.onclick = coin.onclick = null; }, { once: true });
     layers.hidden = preview.layers < 2;
     $("#extras").hidden = false;
     $("#full").hidden = false;

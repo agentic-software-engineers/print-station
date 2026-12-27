@@ -2,6 +2,7 @@ package bambu
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/binary"
 	"io"
@@ -103,11 +104,7 @@ func (c *camera) take(picture []byte) bool {
 	c.picture, c.taken = picture, time.Now()
 	close(c.next)
 	c.next = make(chan struct{})
-	patience := usualPatience
-	if c.patience != 0 {
-		patience = c.patience
-	}
-	if time.Since(c.looked) > patience {
+	if time.Since(c.looked) > cmp.Or(c.patience, usualPatience) {
 		c.stop = nil
 		return false
 	}

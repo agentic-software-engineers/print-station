@@ -45,6 +45,9 @@ export function show(place, problem) {
   place.textContent = problem ? say(`error.${problem.message}`) : "";
 }
 
+// press shows whether a button that stays down is pressed.
+export const press = (button, on) => button.setAttribute("aria-pressed", String(on));
+
 // attempt does something and shows in the given place what went wrong.
 export async function attempt(place, action) {
   show(place);

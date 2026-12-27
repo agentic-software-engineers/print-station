@@ -3,6 +3,7 @@
 package bambu
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/tls"
@@ -39,16 +40,9 @@ type Address struct {
 	MQTTPort, CameraPort, StoragePort int
 }
 
-func (a Address) mqttPort() int    { return orElse(a.MQTTPort, 8883) }
-func (a Address) cameraPort() int  { return orElse(a.CameraPort, 6000) }
-func (a Address) storagePort() int { return orElse(a.StoragePort, 990) }
-
-func orElse(port, usual int) int {
-	if port != 0 {
-		return port
-	}
-	return usual
-}
+func (a Address) mqttPort() int    { return cmp.Or(a.MQTTPort, 8883) }
+func (a Address) cameraPort() int  { return cmp.Or(a.CameraPort, 6000) }
+func (a Address) storagePort() int { return cmp.Or(a.StoragePort, 990) }
 
 // tlsConfig accepts the certificate that names the serial number of the printer. Bambu Lab signs with an authority of
 // its own that no system knows, so the chain stays unchecked.

@@ -163,7 +163,7 @@ func showService(ctx context.Context, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	_, _ = fmt.Fprintf(out, "Print Station runs at http://%s\n", net.JoinHostPort(ownHost(ctx), strconv.Itoa(port)))
+	sayAddress(ctx, out, strconv.Itoa(port))
 	if ready {
 		return nil
 	}
@@ -215,6 +215,10 @@ func askPage(ctx context.Context, port int) (ready bool, err error) {
 // codePath is where the setup code lies until the setup is done, for those who cannot see what a service says.
 func codePath(home string) string {
 	return filepath.Join(home, "setup-code")
+}
+
+func sayAddress(ctx context.Context, out io.Writer, port string) {
+	_, _ = fmt.Fprintf(out, "Print Station runs at http://%s\n", net.JoinHostPort(ownHost(ctx), port))
 }
 
 func sayCode(out io.Writer, code string) {

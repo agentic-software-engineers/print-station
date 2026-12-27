@@ -29,7 +29,6 @@ func (p *Printer) Model() string {
 
 // answer is what the printer says to a command.
 type answer struct {
-	Command  string `json:"command"`
 	Sequence string `json:"sequence_id"`
 	Result   string `json:"result"`
 	Reason   string `json:"reason"`

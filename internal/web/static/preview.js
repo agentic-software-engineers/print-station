@@ -5,10 +5,8 @@ import {
   InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshLambertMaterial, OrbitControls, PerspectiveCamera,
   PlaneGeometry, Quaternion, Scene, Vector3, WebGLRenderer,
 } from "./lib/three.js";
+import { PARTS, REMOVED } from "./line.js";
 
-// The parts of a line, the way the worker writes them.
-const PARTS = 9;
-const REMOVED = -1;
 // The colour of a filament the file says nothing about, and the one of what comes off after the print.
 const USUAL = "#27bbe5";
 export const REMOVED_COLOUR = "#ff8a1f";
@@ -20,12 +18,14 @@ function load(path, signal) {
     const worker = new Worker(new URL("gcode.js", import.meta.url), { type: "module" });
     const end = (model) => {
       worker.terminate();
+      signal.removeEventListener("abort", stop);
       if (model && !signal.aborted) done(model);
       else fail(new Error("preview"));
     };
+    const stop = () => end();
     worker.onmessage = ({ data }) => end(data);
-    worker.onerror = () => end();
-    signal.addEventListener("abort", () => end());
+    worker.onerror = stop;
+    signal.addEventListener("abort", stop);
     worker.postMessage(new URL(path, document.baseURI).href);
   });
 }
@@ -192,7 +192,7 @@ export async function openPreview(place, path, signal) {
     renderer.dispose();
     renderer.forceContextLoss();
     renderer.domElement.remove();
-  });
+  }, { once: true });
 
   return {
     layers: ends.length,

@@ -1,11 +1,13 @@
 // The page of Print Station: it asks the interface of the server and shows what it says.
 
-import { loadPicture } from "./camera.js";
-import { $, ask, askTwice, attempt, during, onSignedOut, say, show, translate, useTexts, wait } from "./core.js";
+import { loadPicture, noPicture } from "./camera.js";
+import { $, ask, askTwice, attempt, during, onSignedOut, press, say, show, translate, useTexts, wait } from "./core.js";
 import { drawFiles, loadFiles } from "./files.js";
 import { preferPrinter, usePrinters } from "./print.js";
 import { openStorage } from "./storage.js";
 import { drawUpdate, hideUpdate, loadUpdate } from "./update.js";
+
+const settingsError = $("#settings > .error");
 
 let state = { languages: [], makers: [] };
 let printers = [];
@@ -39,7 +41,7 @@ async function speak(code) {
   draw();
   drawList();
   usePrinters(printers);
-  if ($("#settings").open) await attempt($("#settings > .error"), loadToken);
+  if ($("#settings").open) await attempt(settingsError, loadToken);
 }
 
 for (const select of [$("#language"), $("#language-top")]) {
@@ -53,7 +55,7 @@ for (const select of [$("#language"), $("#language-top")]) {
 
 function drawLooks() {
   const chosen = localStorage.getItem("look") ?? "";
-  for (const button of $("#looks").children) button.setAttribute("aria-pressed", String(button.dataset.look === chosen));
+  for (const button of $("#looks").children) press(button, button.dataset.look === chosen);
 }
 
 for (const button of $("#looks").children) {
@@ -129,11 +131,7 @@ function drawPrinter(card, { id, name, status }) {
   card.dataset.offline = offline;
   // The overview keeps the place of the picture, so the cards look alike.
   $("figure", card).hidden = offline && Boolean(current);
-  if (offline) {
-    $("figure img", card).hidden = true;
-    $("figcaption", card).hidden = false;
-    $("figcaption", card).textContent = say("camera.none");
-  }
+  if (offline) noPicture($("figure", card), say("camera.none"));
   $(".stored", card).hidden = offline || !current;
   drawActions(card, id, status.state);
   $(".actions", card).hidden = !current || !$(".actions", card).children.length;
@@ -244,7 +242,6 @@ function draw() {
       place.append(card);
       $(".stored", card).addEventListener("click", () => openStorage(printer.id));
     }
-    translate(card);
     drawPrinter(card, printer);
   }
 }
@@ -255,7 +252,7 @@ function drawList() {
     const row = document.createElement("li");
     const button = document.createElement("button");
     button.textContent = say("settings.remove");
-    askTwice(button, say("settings.remove.sure"), () => attempt($("#settings > .error"), async () => {
+    askTwice(button, say("settings.remove.sure"), () => attempt(settingsError, async () => {
       await ask("DELETE", `api/printers/${encodeURIComponent(id)}`);
       await loadPrinters();
       drawList();
@@ -291,28 +288,35 @@ async function followPrinters() {
   }
 }
 
+// followCameras asks every camera for itself, so a slow one does not hold up the others.
 async function followCameras() {
+  const asked = new Set();
   for (;;) {
-    const cards = [...$("#printers").children].filter((card) => !card.hidden && card.dataset.offline !== "true");
-    if (watching()) await Promise.all(cards.map((card) => loadPicture($("figure", card), card.dataset.id)));
+    const cards = [...$("#printers").children].filter((card) => !card.hidden && card.dataset.offline !== "true" && !asked.has(card));
+    if (watching()) {
+      for (const card of cards) {
+        asked.add(card);
+        loadPicture($("figure", card), card.dataset.id).finally(() => asked.delete(card));
+      }
+    }
     await wait(1);
   }
 }
 
 // Forms
 
-function onSend(selector, action) {
+// onSend carries out a form, with a text on its button meanwhile if there is one.
+function onSend(selector, action, waiting) {
   const form = $(selector);
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     const button = $("button.main", form);
     button.disabled = true;
-    await attempt($(".error", form), () => during(button, "", async () => {
-      await action(Object.fromEntries(new FormData(form)), button);
+    await attempt($(".error", form), () => during(button, waiting && say(waiting), async () => {
+      await action(Object.fromEntries(new FormData(form)));
       form.reset();
     }));
     button.disabled = false;
-    translate(form);
   });
 }
 
@@ -330,13 +334,12 @@ onSend("#login", async (values) => {
   await ask("POST", "api/login", values);
   await enter();
 });
-onSend("#add", async (values, button) => {
-  button.textContent = say("add.wait");
+onSend("#add", async (values) => {
   const { id } = await ask("POST", "api/printers", values);
   adding = false;
   await loadPrinters();
   location.hash = id;
-});
+}, "add.wait");
 
 // drawMakerHint shows only what matters for the printers of the chosen maker.
 function drawMakerHint() {
@@ -350,9 +353,9 @@ $("#add-cancel").addEventListener("click", () => {
 });
 function openSettings() {
   drawList();
-  show($("#settings > .error"));
+  show(settingsError);
   $("#settings").showModal();
-  attempt($("#settings > .error"), loadToken);
+  attempt(settingsError, loadToken);
 }
 $("#open-settings").addEventListener("click", openSettings);
 $("#open-update").addEventListener("click", () => {
@@ -360,10 +363,11 @@ $("#open-update").addEventListener("click", () => {
   $("#update").scrollIntoView();
 });
 $("#close-settings").addEventListener("click", () => $("#settings").close());
-$("#settings").addEventListener("close", () => {
+function hideToken() {
   $("#token").hidden = true;
   $("#token input").value = "";
-});
+}
+$("#settings").addEventListener("close", hideToken);
 $("#open-add").addEventListener("click", () => {
   adding = true;
   $("#settings").close();
@@ -371,7 +375,7 @@ $("#open-add").addEventListener("click", () => {
   $("#add input").focus();
 });
 async function newToken() {
-  await attempt($("#settings > .error"), async () => {
+  await attempt(settingsError, async () => {
     $("#token input").value = (await ask("POST", "api/token")).token;
     $("#token").hidden = false;
     await loadToken();
@@ -392,15 +396,14 @@ async function loadToken() {
   const remove = $("#remove-token");
   remove.hidden = !exists;
   remove.textContent = say("settings.token.remove");
-  askTwice(remove, say("settings.token.remove.sure"), () => attempt($("#settings > .error"), async () => {
+  askTwice(remove, say("settings.token.remove.sure"), () => attempt(settingsError, async () => {
     await ask("DELETE", "api/token");
-    $("#token").hidden = true;
-    $("#token input").value = "";
+    hideToken();
     await loadToken();
   }));
 }
 
-$("#logout").addEventListener("click", () => attempt($("#settings > .error"), async () => {
+$("#logout").addEventListener("click", () => attempt(settingsError, async () => {
   await ask("POST", "api/logout");
   $("#settings").close();
   await refresh();
@@ -414,10 +417,7 @@ async function refresh() {
   } else {
     hideUpdate();
     printers = [];
-    $("#settings").close();
-    $("#look").close();
-    $("#sure").close();
-    $("#storage").close();
+    for (const dialog of document.querySelectorAll("dialog")) dialog.close();
   }
   draw();
 }
