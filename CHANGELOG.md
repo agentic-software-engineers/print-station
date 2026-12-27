@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.2.0](https://github.com/agentic-software-engineers/print-station/compare/v1.1.0...v1.2.0) (2026-12-27)
+
+
+### Features
+
+* **repo:** show that something goes on with the printer ([#13](https://github.com/agentic-software-engineers/print-station/issues/13)) (@Zomt3c) ([07a8b7f](https://github.com/agentic-software-engineers/print-station/commit/07a8b7ff3b0d70207001fd3cae31ba4b78b69e47))
+
+
+### Bug Fixes
+
+* **deps:** update dependency esbuild to v0.28.2 ([#9](https://github.com/agentic-software-engineers/print-station/issues/9)) ([@ase-renovate](https://github.com/ase-renovate)[bot]) ([49bc412](https://github.com/agentic-software-engineers/print-station/commit/49bc412a9391628d0a7e6f04d0f705de621c1d51))
+* **deps:** update module github.com/spf13/pflag to v1.1.0 ([#15](https://github.com/agentic-software-engineers/print-station/issues/15)) ([@ase-renovate](https://github.com/ase-renovate)[bot]) ([c48df40](https://github.com/agentic-software-engineers/print-station/commit/c48df40054060d1ac282bdde0802cf913ae0847f))
+* **deps:** update module golang.org/x/net to v0.64.0 [security] ([#5](https://github.com/agentic-software-engineers/print-station/issues/5)) ([@ase-renovate](https://github.com/ase-renovate)[bot]) ([c867262](https://github.com/agentic-software-engineers/print-station/commit/c86726297edfe65369af8b860a27639a4a49d82a))
+* **deps:** update module golang.org/x/sync to v0.25.0 ([#16](https://github.com/agentic-software-engineers/print-station/issues/16)) ([@ase-renovate](https://github.com/ase-renovate)[bot]) ([2638655](https://github.com/agentic-software-engineers/print-station/commit/2638655994995482e7c7d29b34cc4d0930730d9c))
+
 ## [1.1.0](https://github.com/agentic-software-engineers/print-station/compare/v1.0.0...v1.1.0) (2026-12-26)
 
 
