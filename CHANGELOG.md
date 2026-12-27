@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.1](https://github.com/agentic-software-engineers/print-station/compare/v1.2.0...v1.2.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **repo:** print what was asked for and stop hanging on slow devices ([#26](https://github.com/agentic-software-engineers/print-station/issues/26)) (@Zomt3c) ([55b25d6](https://github.com/agentic-software-engineers/print-station/commit/55b25d6dd1e36ef0c5bcbbea5fbac1e56da775a4))
+
 ## [1.2.0](https://github.com/agentic-software-engineers/print-station/compare/v1.1.0...v1.2.0) (2026-12-27)
 
 
