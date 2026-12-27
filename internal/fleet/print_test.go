@@ -317,3 +317,67 @@ func TestWhatWasAskedOfAPrinterEndsWithoutThePage(t *testing.T) {
 		t.Errorf("the pause ends with the page: %v", err)
 	}
 }
+
+func TestTheSamePrinterAtTwoAddressesPrintsOnce(t *testing.T) {
+	store, err := config.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var opened []*printertest.Printer
+	f, err := Open(store, map[string]Maker{"any": {
+		Find: func(context.Context, config.Printer) (string, error) { return "serial", nil },
+		Connect: func(config.Printer) printer.Printer {
+			opened = append(opened, printertest.New(map[string]string{}))
+			return opened[len(opened)-1]
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, host := range []string{"192.0.2.1", "printer.local"} {
+		if _, err := f.Add(t.Context(), config.Printer{Type: "any", Name: "Mini", Host: host, AccessCode: "1"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := library.Open(t.TempDir())
+	id := add(t, files, "Vase.gcode.3mf", sliced(t))
+
+	opened[0].Set(printer.Printing)
+	if err := f.Print(t.Context(), "mini-2", id, 1, files); !errors.Is(err, printer.ErrBusy) {
+		t.Errorf("a print at the other address gives %v, want %v", err, printer.ErrBusy)
+	}
+
+	opened[0].Set(printer.Offline)
+	if err := f.Print(t.Context(), "mini-2", id, 1, files); err != nil {
+		t.Errorf("an old address that is away keeps the new one from printing: %v", err)
+	}
+}
+
+func TestAFileWithoutLatinLettersIsSentOnce(t *testing.T) {
+	p := printertest.New(map[string]string{})
+	f, files := station(t, p)
+	id := add(t, files, "Кубик.gcode.3mf", sliced(t))
+
+	for range 2 {
+		p.Set(printer.Idle)
+		if err := f.Print(t.Context(), "mini", id, 1, files); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	at := "/" + id + ".gcode.3mf"
+	if got, want := p.Did(), "send "+at+", start "+at+", start "+at; got != want {
+		t.Errorf("the printer did %q, want %q", got, want)
+	}
+}
+
+func TestNothingIsCopiedDuringAnUpdate(t *testing.T) {
+	f, files := station(t, printertest.New(map[string]string{"/vase.gcode.3mf": sliced(t)}))
+	if _, err := f.Hold(); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := f.Fetch(t.Context(), "mini", "/vase.gcode.3mf", files); !errors.Is(err, ErrUpdate) {
+		t.Errorf("a copy during an update gives %v, want %v", err, ErrUpdate)
+	}
+}

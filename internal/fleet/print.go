@@ -28,8 +28,8 @@ var (
 	ErrModel = fault.New(fault.ErrInvalid, "file_model", "the file is sliced for another model of printer")
 	ErrPlate = fault.New(fault.ErrNotExist, "file_plate", "the file has no such plate")
 	ErrDoing = fault.New(fault.ErrInvalid, "printer_action", "the printer cannot do this right now")
-	// ErrSending is the error of an update while a file is on its way to a printer.
-	ErrSending = fault.New(fault.ErrExists, "update_sending", "a file is on its way to a printer")
+	// ErrSending is the error of an update while a file is on its way.
+	ErrSending = fault.New(fault.ErrExists, "update_sending", "a file is on its way")
 	// ErrUpdate is the error of a print during an update.
 	ErrUpdate = fault.New(fault.ErrExists, "update_runs", "Print Station is being updated")
 )
@@ -67,6 +67,11 @@ func (f *Fleet) Fetch(ctx context.Context, id, from string, files *library.Libra
 	// The copy goes on when the page that asked for it closes.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), transferTimeout)
 	defer cancel()
+	done, err := f.Copying()
+	if err != nil {
+		return library.File{}, err
+	}
+	defer done()
 	p, err := f.get(id)
 	if err != nil {
 		return library.File{}, err
@@ -136,7 +141,7 @@ func (f *Fleet) Delete(ctx context.Context, id, name string) error {
 		return printer.ErrBusy
 	}
 	defer p.starting.Unlock()
-	if err := free(p); err != nil {
+	if err := f.free(p); err != nil {
 		return err
 	}
 	return p.Delete(ctx, name)
@@ -155,16 +160,17 @@ func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *
 	if err := fits(file, plate, p.Model()); err != nil {
 		return err
 	}
-	if !f.sending.TryRLock() {
-		return ErrUpdate
+	done, err := f.Copying()
+	if err != nil {
+		return err
 	}
-	defer f.sending.RUnlock()
+	defer done()
 	// Only one print at a time gets past here, and it looks at the state itself.
 	if !p.starting.TryLock() {
 		return printer.ErrBusy
 	}
 	defer p.starting.Unlock()
-	if err := free(p); err != nil {
+	if err := f.free(p); err != nil {
 		return err
 	}
 	// The print goes on when the page that started it closes.
@@ -175,14 +181,21 @@ func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *
 		return err
 	}
 	// Copying takes a while, and someone may have started a print at the printer.
-	if err := free(p); err != nil {
+	if err := f.free(p); err != nil {
 		return err
 	}
 	return p.Start(ctx, printer.Job{Path: at, Name: file.Name, Plate: plate})
 }
 
-// Hold keeps new prints from starting until the given function is called. It fails while a file is on its way to a
-// printer. Prints that run already go on in their printers.
+// Copying keeps an update away from a file on its way until the given function is called. It fails during an update.
+func (f *Fleet) Copying() (done func(), err error) {
+	if !f.sending.TryRLock() {
+		return nil, ErrUpdate
+	}
+	return f.sending.RUnlock, nil
+}
+
+// Hold keeps new prints and copies from starting until the given function is called. It fails while a file is on its way. Prints that run already go on in their printers.
 func (f *Fleet) Hold() (release func(), err error) {
 	if !f.sending.TryLock() {
 		return nil, ErrSending
@@ -203,12 +216,23 @@ func fits(file library.File, number int, model string) error {
 	return ErrPlate
 }
 
-func free(p printer.Printer) error {
+// free says whether a printer can start a print, going by all connections to it.
+func (f *Fleet) free(p *connection) error {
 	switch state := p.Status().State; {
 	case state == printer.Offline || state == printer.Unknown:
 		return printer.ErrUnreachable
 	case !state.Free():
 		return printer.ErrBusy
+	}
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	for _, same := range f.open {
+		if same.starting != p.starting {
+			continue
+		}
+		if state := same.Status().State; state != printer.Offline && state != printer.Unknown && !state.Free() {
+			return printer.ErrBusy
+		}
 	}
 	return nil
 }
@@ -229,7 +253,7 @@ func bring(ctx context.Context, p printer.Printer, file library.File, files *lib
 		return "", err
 	}
 	defer func() { _ = content.Close() }()
-	name := cmp.Or(word(file.Name), file.ID)
+	name := storedName(file)
 	// Another file with this name stays.
 	if slices.ContainsFunc(stored, func(s printer.Stored) bool { return strings.EqualFold(path.Base(s.Path), name+ending) }) {
 		name += "-" + file.ID
@@ -237,10 +261,15 @@ func bring(ctx context.Context, p printer.Printer, file library.File, files *lib
 	return p.Send(ctx, name+ending, content)
 }
 
+// storedName is the name a file gets on a printer, without its ending.
+func storedName(file library.File) string {
+	return cmp.Or(word(file.Name), file.ID)
+}
+
 // same says whether a file of the library lies on the storage of a printer, going by its name and size.
 func same(file library.File, s printer.Stored) bool {
 	title := library.Title(path.Base(s.Path))
-	return s.Size == file.Size && (title == file.Name || word(title) != "" && strings.TrimSuffix(word(title), "-"+file.ID) == word(file.Name))
+	return s.Size == file.Size && (title == file.Name || strings.TrimSuffix(word(title), "-"+file.ID) == storedName(file))
 }
 
 // Act pauses, resumes or stops the print of a printer.

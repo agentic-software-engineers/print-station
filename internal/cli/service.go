@@ -94,31 +94,10 @@ func installService(ctx context.Context, out io.Writer, port int) error {
 	if err := s.Stop(ctx); err != nil {
 		return err
 	}
-	store, err := config.Open(home)
-	if err != nil {
-		return err
-	}
-	if port == 0 {
-		port = store.Get().Port
-	}
-	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", net.JoinHostPort("", strconv.Itoa(port)))
+	port, err = setUp(ctx, s, program, home, port)
 	if err != nil {
 		// A service that ran before goes on the way it was.
-		if startErr := s.Start(ctx); startErr != nil {
-			return errors.Join(err, startErr)
-		}
-		return fmt.Errorf("the port %d cannot be used. End a Print Station that runs by hand, or choose another port with --port: %w", port, err)
-	}
-	if err := listener.Close(); err != nil {
-		return err
-	}
-	if port != store.Get().Port {
-		if err := store.Update(func(c *config.Config) error { c.Port = port; return nil }); err != nil {
-			return err
-		}
-	}
-	if err := s.Install(ctx, program, os.Getenv(config.HomeVariable)); err != nil {
-		return err
+		return errors.Join(err, s.Start(context.WithoutCancel(ctx)))
 	}
 	if _, err := waitForPage(ctx, port); err != nil {
 		return fmt.Errorf("the service does not answer, see: journalctl --user -u %s", service.Name)
@@ -130,6 +109,30 @@ func installService(ctx context.Context, out io.Writer, port int) error {
 	}
 	warnLockedHome(out, s.User)
 	return showService(ctx, out)
+}
+
+// setUp saves the port, installs the service and gives the port it uses.
+func setUp(ctx context.Context, s *service.Service, program, home string, port int) (int, error) {
+	store, err := config.Open(home)
+	if err != nil {
+		return 0, err
+	}
+	if port == 0 {
+		port = store.Get().Port
+	}
+	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", net.JoinHostPort("", strconv.Itoa(port)))
+	if err != nil {
+		return 0, fmt.Errorf("the port %d cannot be used. End a Print Station that runs by hand, or choose another port with --port: %w", port, err)
+	}
+	if err := listener.Close(); err != nil {
+		return 0, err
+	}
+	if port != store.Get().Port {
+		if err := store.Update(func(c *config.Config) error { c.Port = port; return nil }); err != nil {
+			return 0, err
+		}
+	}
+	return port, s.Install(ctx, program, os.Getenv(config.HomeVariable))
 }
 
 // warnLockedHome says when the folder of a user only opens with their sign-in, before which no service can start.

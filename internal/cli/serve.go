@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -95,10 +96,12 @@ func serve(ctx context.Context, out io.Writer, listener net.Listener, home strin
 	// Requests in progress get a moment to end.
 	closing, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	if err := server.Shutdown(closing); err != nil && last == nil {
-		return err
+	err = server.Shutdown(closing)
+	if errors.Is(err, context.DeadlineExceeded) {
+		// Whoever still downloads something does not make the stop a failure.
+		err = server.Close()
 	}
-	return last
+	return cmp.Or(last, err)
 }
 
 // lookForUpdate asks once for a newer version. The network may come up after Print Station, so it tries a few times

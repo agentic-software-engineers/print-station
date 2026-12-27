@@ -70,8 +70,13 @@ func dial(ctx context.Context, host string, port int, config *tls.Config) (*tls.
 		return nil, printer.ErrUnreachable
 	}
 	conn := tls.Client(raw, config)
+	ctx, cancel := context.WithTimeout(ctx, connectTimeout)
+	defer cancel()
 	if err := conn.HandshakeContext(ctx); err != nil {
 		_ = raw.Close()
+		if ctx.Err() != nil {
+			return nil, printer.ErrUnreachable
+		}
 		return nil, printer.ErrOther
 	}
 	return conn, nil
@@ -154,15 +159,15 @@ type Printer struct {
 	sequence int
 	waiting  map[string]chan answer
 
-	// card lets one use the card of the printer at a time.
-	card sync.Mutex
+	// card has room for the one who uses the card of the printer.
+	card chan struct{}
 
 	camera camera
 }
 
 // Connect starts a connection and does not wait for the printer.
 func Connect(a Address) *Printer {
-	p := &Printer{address: a, report: report{}, sequence: int(time.Now().Unix()), waiting: map[string]chan answer{}, camera: camera{address: a}}
+	p := &Printer{address: a, report: report{}, sequence: int(time.Now().Unix()), waiting: map[string]chan answer{}, card: make(chan struct{}, 1), camera: camera{address: a}}
 	opts := options(a).
 		SetConnectRetry(true).
 		SetConnectRetryInterval(retryPause).

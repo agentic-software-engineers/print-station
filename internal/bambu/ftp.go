@@ -117,7 +117,9 @@ func (s *storage) transfer(ctx context.Context, command string, use func(*tls.Co
 	if _, err := s.ask(command, "150", "125"); err != nil {
 		return err
 	}
-	if err := content.HandshakeContext(ctx); err != nil {
+	greeting, cancel := context.WithTimeout(ctx, connectTimeout)
+	defer cancel()
+	if err := content.HandshakeContext(greeting); err != nil {
 		return printer.ErrStorage
 	}
 	if err := use(content); err != nil {
@@ -251,8 +253,12 @@ func (p *Printer) Delete(ctx context.Context, name string) error {
 
 // withStorage uses the card. One connection at a time is enough for a small printer.
 func (p *Printer) withStorage(ctx context.Context, use func(*storage) error) error {
-	p.card.Lock()
-	defer p.card.Unlock()
+	select {
+	case p.card <- struct{}{}:
+		defer func() { <-p.card }()
+	case <-ctx.Done():
+		return errors.Join(printer.ErrStorage, ctx.Err())
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	s, err := openStorage(ctx, p.address)

@@ -376,7 +376,10 @@ $("#open-add").addEventListener("click", () => {
 });
 async function newToken() {
   await attempt(settingsError, async () => {
-    $("#token input").value = (await ask("POST", "api/token")).token;
+    const { token } = await ask("POST", "api/token");
+    // Closed settings must not show it to the next one who opens them.
+    if (!$("#settings").open) return;
+    $("#token input").value = token;
     $("#token").hidden = false;
     await loadToken();
     $("#token input").select();

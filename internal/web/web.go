@@ -17,6 +17,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	printstation "github.com/agentic-software-engineers/print-station"
@@ -29,6 +30,9 @@ import (
 
 //go:embed static
 var static embed.FS
+
+// stalled is how long someone may take nothing of a download, or send nothing of an upload.
+const stalled = 30 * time.Second
 
 // shortest is the fewest characters a password has.
 const shortest = 8
@@ -370,7 +374,8 @@ func (s *Server) deleteStored(w http.ResponseWriter, r *http.Request) error {
 // download sends a file on a printer to the one who asks, without keeping it.
 func (s *Server) download(w http.ResponseWriter, r *http.Request) error {
 	from := r.URL.Query().Get("path")
-	out := &begun{Writer: w}
+	control := http.NewResponseController(w)
+	out := &begun{Writer: w, control: control}
 	err := s.fleet.Download(r.Context(), r.PathValue("id"), from, func(size int64) {
 		w.Header().Set("Content-Type", "application/octet-stream")
 		w.Header().Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": path.Base(from)}))
@@ -381,6 +386,8 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) error {
 		slog.Error("send a file of a printer", "error", err)
 		panic(http.ErrAbortHandler)
 	}
+	// The connection may serve other requests after this one.
+	_ = control.SetWriteDeadline(time.Time{})
 	if err != nil {
 		w.Header().Del("Content-Disposition")
 		w.Header().Del("Content-Length")
@@ -388,14 +395,17 @@ func (s *Server) download(w http.ResponseWriter, r *http.Request) error {
 	return err
 }
 
-// begun knows whether something was written.
+// begun knows whether something was written. It gives up on someone who takes nothing any more, since the storage of the
+// printer waits meanwhile.
 type begun struct {
 	io.Writer
-	yes bool
+	control *http.ResponseController
+	yes     bool
 }
 
 func (b *begun) Write(p []byte) (int, error) {
 	b.yes = true
+	_ = b.control.SetWriteDeadline(time.Now().Add(stalled)) // The writers of tests have none.
 	return b.Writer.Write(p)
 }
 
@@ -429,11 +439,29 @@ func (s *Server) addFile(w http.ResponseWriter, r *http.Request) error {
 	if r.ContentLength > library.SizeLimit {
 		return library.ErrTooLarge
 	}
-	file, err := s.files.Add(r.URL.Query().Get("name"), r.Body)
+	done, err := s.fleet.Copying()
+	if err != nil {
+		return err
+	}
+	defer done()
+	control := http.NewResponseController(w)
+	file, err := s.files.Add(r.URL.Query().Get("name"), &arriving{Reader: r.Body, control: control})
+	_ = control.SetReadDeadline(time.Time{})
 	if err != nil {
 		return err
 	}
 	return reply(w, http.StatusCreated, file)
+}
+
+// arriving gives up on someone who sends nothing any more, since an update waits meanwhile.
+type arriving struct {
+	io.Reader
+	control *http.ResponseController
+}
+
+func (a *arriving) Read(p []byte) (int, error) {
+	_ = a.control.SetReadDeadline(time.Now().Add(stalled)) // The requests of tests have none.
+	return a.Reader.Read(p)
 }
 
 func (s *Server) removeFile(w http.ResponseWriter, r *http.Request) error {

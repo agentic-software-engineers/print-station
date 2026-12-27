@@ -157,7 +157,7 @@
   "error.update_none": "There is no newer version.",
   "error.update_folder": "Print Station may not change its own folder. Install the new version on the server.",
   "error.update_broken": "The new version is damaged or does not run here. Nothing was changed.",
-  "error.update_sending": "A file is being copied to a printer right now. Wait a moment.",
+  "error.update_sending": "A file is being copied right now. Wait a moment.",
   "error.update_runs": "Print Station is being updated. Try again in a moment.",
   "error.update_late": "Print Station does not come back. Load the page again or take a look at the server."
 }

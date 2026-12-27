@@ -9,6 +9,8 @@ let job = null;
 let wanted = "";
 // sending says whether a file is on its way to a printer.
 let sending = false;
+// round counts the questions, so a late picture does not show the bed of another printer.
+let round = 0;
 
 const chosen = () => printers.find(({ id }) => id === $("#print-on select").value);
 
@@ -52,17 +54,21 @@ $("#print-on select").addEventListener("change", drawPrint);
 
 $("#print").addEventListener("click", async () => {
   const printer = chosen();
+  // Another file may be opened while the question is there. The one it names is printed.
+  const asked = job;
+  const mine = ++round;
+  const wanted = () => mine === round && dialog.open;
   const dialog = $("#sure");
   const figure = $("figure", dialog);
   // The picture of another printer must not be left over.
   noPicture(figure, say("camera.wait"));
-  $("#sure-text").textContent = say("print.sure.text", { printer: printer.name, file: job.file.name });
-  $("#sure-yes").onclick = () => start(printer, job);
+  $("#sure-text").textContent = say("print.sure.text", { printer: printer.name, file: asked.file.name });
+  $("#sure-yes").onclick = () => start(printer, asked);
   show($(".error", dialog));
   dialog.showModal();
   $("#sure-no").focus();
-  while (dialog.open) {
-    await loadPicture(figure, printer.id);
+  while (wanted()) {
+    await loadPicture(figure, printer.id, wanted);
     await wait(1);
   }
 });

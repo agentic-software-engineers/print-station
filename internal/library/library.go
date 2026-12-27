@@ -12,6 +12,7 @@ import (
 	"io"
 	"io/fs"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -34,6 +35,9 @@ const (
 	pathsLimit   = 400 << 20
 	entryLimit   = 5000
 )
+
+// abandoned is how long nothing was written to a file that nobody brings in any more.
+const abandoned = time.Hour
 
 // The errors about the files.
 var (
@@ -71,8 +75,24 @@ type Library struct {
 	dir string
 }
 
-// Open is the library in a folder, which need not exist yet.
+// Open is the library in a folder, which need not exist yet. Files that were on their way when the program ended are
+// cleared away once they are old, since another running program may still write the young ones.
 func Open(dir string) *Library {
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Warn("look for unfinished files", "error", err)
+	}
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), ".tmp") {
+			continue
+		}
+		if about, err := entry.Info(); err != nil || time.Since(about.ModTime()) < abandoned {
+			continue
+		}
+		if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil {
+			slog.Warn("clear away an unfinished file", "error", err)
+		}
+	}
 	return &Library{dir: dir}
 }
 
@@ -200,7 +220,7 @@ func readAbout(archive *zip.Reader) map[int]Plate {
 				continue
 			}
 			number, err := strconv.ParseFloat(v.Value, 64)
-			if err != nil || number < 0 || number > 1e9 {
+			if err != nil || math.IsNaN(number) || number < 0 || number > 1e9 {
 				continue
 			}
 			switch v.Key {

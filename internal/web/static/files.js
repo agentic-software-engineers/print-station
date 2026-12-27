@@ -49,19 +49,29 @@ async function bring(chosen) {
   const input = $("#bring input");
   input.disabled = true;
   addEventListener("beforeunload", stay);
+  const place = $("#files-error");
   let last;
-  await attempt($("#files-error"), () => during(label, say("files.wait"), async () => {
+  show(place);
+  await during(label, say("files.wait"), async () => {
     for (const file of chosen) {
-      if (file.size > 200 * 1024 * 1024) throw new Error("file_too_large");
-      last = await ask("POST", `api/files?name=${encodeURIComponent(file.name)}`, file);
+      try {
+        if (file.size > 200 * 1024 * 1024) throw new Error("file_too_large");
+        last = await ask("POST", `api/files?name=${encodeURIComponent(file.name)}`, file);
+      } catch (problem) {
+        // The others may still be fine, so the first problem stays to be read, with the file it is about.
+        if (!place.hidden) continue;
+        show(place, problem);
+        if (chosen.length > 1) place.prepend(`${file.name}: `);
+      }
     }
-  }));
+  });
   removeEventListener("beforeunload", stay);
   input.disabled = false;
   input.value = "";
   if (!last) return;
-  await attempt($("#files-error"), loadFiles);
-  if (chosen.length === 1) openFile(last);
+  await loadFiles().catch((problem) => show(place, problem));
+  // Someone who has something open by now is not interrupted.
+  if (chosen.length === 1 && !$("dialog[open]")) openFile(last);
 }
 
 $("#bring input").addEventListener("change", (event) => bring([...event.target.files]));

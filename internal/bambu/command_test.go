@@ -68,7 +68,7 @@ func TestFilesGoToTheCardAndBack(t *testing.T) {
 func TestTheCardSaysWhatIsWrong(t *testing.T) {
 	fake := bambutest.Start(t, bambutest.Serial)
 	p := connected(t, fake, "IDLE")
-	wrongCode := &Printer{address: addressOf(fake)}
+	wrongCode := &Printer{address: addressOf(fake), card: make(chan struct{}, 1)}
 	wrongCode.address.AccessCode = "00000000"
 
 	if _, err := wrongCode.Stored(t.Context()); !errors.Is(err, printer.ErrAccess) {
