@@ -446,10 +446,12 @@ func (s *Server) addFile(w http.ResponseWriter, r *http.Request) error {
 	defer done()
 	control := http.NewResponseController(w)
 	file, err := s.files.Add(r.URL.Query().Get("name"), &arriving{Reader: r.Body, control: control})
-	_ = control.SetReadDeadline(time.Time{})
 	if err != nil {
+		// The deadline stays, or the server would wait for the rest before it answers.
 		return err
 	}
+	// The connection may serve other requests after this one.
+	_ = control.SetReadDeadline(time.Time{})
 	return reply(w, http.StatusCreated, file)
 }
 

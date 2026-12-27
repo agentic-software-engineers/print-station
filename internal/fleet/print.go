@@ -195,7 +195,8 @@ func (f *Fleet) Copying() (done func(), err error) {
 	return f.sending.RUnlock, nil
 }
 
-// Hold keeps new prints and copies from starting until the given function is called. It fails while a file is on its way. Prints that run already go on in their printers.
+// Hold keeps new prints and copies from starting until the given function is called. It fails while a file is on its
+// way. Prints that run already go on in their printers.
 func (f *Fleet) Hold() (release func(), err error) {
 	if !f.sending.TryLock() {
 		return nil, ErrSending
