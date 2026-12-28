@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.1.0](https://github.com/agentic-software-engineers/print-station/compare/v2.0.0...v2.1.0) (2026-12-28)
+
+
+### Features
+
+* **web:** add a menu and open the page to the network only with --lan ([#31](https://github.com/agentic-software-engineers/print-station/issues/31)) (@Zomt3c) ([3913ab3](https://github.com/agentic-software-engineers/print-station/commit/3913ab31133e10eb17171bd6cb567e21833e6bb6))
+
 ## [2.0.0](https://github.com/agentic-software-engineers/print-station/compare/v1.2.1...v2.0.0) (2026-12-28)
 
 
