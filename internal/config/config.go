@@ -21,6 +21,11 @@ const DefaultPort = 8080
 // Config is every setting of Print Station.
 type Config struct {
 	Port int `json:"port"`
+	// Cert and Key are the files of a certificate for the page, and empty for the one Print Station makes for itself.
+	Cert string `json:"cert,omitempty"`
+	Key  string `json:"key,omitempty"`
+	// Embed are the pages that may show this one inside them, such as https://localhost:8183.
+	Embed []string `json:"embed,omitempty"`
 	// Password is the hash of the password of the web page, and empty before the setup.
 	Password string `json:"password"`
 	// Token is the hash of the token of the interface, and empty while there is none.
@@ -98,7 +103,7 @@ func (s *Store) Update(change func(*Config) error) error {
 	if err != nil {
 		return err
 	}
-	if err := write(s.path, append(data, '\n')); err != nil {
+	if err := WriteFile(s.path, append(data, '\n')); err != nil {
 		return err
 	}
 	s.held = next
@@ -106,13 +111,14 @@ func (s *Store) Update(change func(*Config) error) error {
 }
 
 func clone(c Config) Config {
+	c.Embed = slices.Clone(c.Embed)
 	c.Printers = slices.Clone(c.Printers)
 	c.SessionKey = slices.Clone(c.SessionKey)
 	return c
 }
 
-// write puts the content into a file beside the named one first, which then takes the name. Only the owner reads it.
-func write(path string, data []byte) (err error) {
+// WriteFile puts the content into a file beside the named one first, which then takes the name. Only the owner reads it.
+func WriteFile(path string, data []byte) (err error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}

@@ -1,18 +1,25 @@
 package cli
 
 import (
+	"bytes"
 	"cmp"
 	"context"
+	"crypto/tls"
 	"errors"
+	"fmt"
 	"io"
+	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/agentic-software-engineers/print-station/internal/cert"
 	"github.com/agentic-software-engineers/print-station/internal/config"
 	"github.com/agentic-software-engineers/print-station/internal/fleet"
 	"github.com/agentic-software-engineers/print-station/internal/library"
@@ -20,9 +27,48 @@ import (
 	"github.com/agentic-software-engineers/print-station/internal/web"
 )
 
+// place is where the page is, the certificate it shows and who may embed it, as far as the command names them.
+type place struct {
+	port      int
+	cert, key string
+	embed     []string
+}
+
+func (p *place) flags(cmd *cobra.Command, port string) {
+	cmd.Flags().IntVar(&p.port, "port", config.DefaultPort, port)
+	cmd.Flags().StringVar(&p.cert, "cert", "", "the file of a certificate of your own, instead of the one Print Station makes")
+	cmd.Flags().StringVar(&p.key, "key", "", "the file of the key to it")
+	cmd.MarkFlagsRequiredTogether("cert", "key")
+	cmd.Flags().StringSliceVar(&p.embed, "embed", nil, `the address of a page that may show this one inside it, such as https://localhost:8183, or "" for none`)
+}
+
+// apply puts what the command names into the settings. The rest stays.
+func (p *place) apply(cmd *cobra.Command, c *config.Config) error {
+	if cmd.Flags().Changed("port") {
+		c.Port = p.port
+	}
+	if cmd.Flags().Changed("cert") {
+		if p.cert == "" || p.key == "" {
+			return errors.New("--cert and --key each need a file")
+		}
+		c.Cert, c.Key = p.cert, p.key
+	}
+	if cmd.Flags().Changed("embed") {
+		c.Embed = nil
+		for _, address := range p.embed {
+			page, err := web.Embedder(address)
+			if err != nil {
+				return err
+			}
+			c.Embed = append(c.Embed, page)
+		}
+	}
+	return nil
+}
+
 // newServe is the command print-station serve.
 func newServe(version string) *cobra.Command {
-	var port int
+	var at place
 	cmd := &cobra.Command{
 		Use:   "serve",
 		Short: "Serve the web page and the interface",
@@ -36,22 +82,23 @@ func newServe(version string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if !cmd.Flags().Changed("port") {
-				port = store.Get().Port
+			settings := store.Get()
+			if err := at.apply(cmd, &settings); err != nil {
+				return err
 			}
-			listener, err := new(net.ListenConfig).Listen(cmd.Context(), "tcp", net.JoinHostPort("", strconv.Itoa(port)))
+			listener, err := new(net.ListenConfig).Listen(cmd.Context(), "tcp", net.JoinHostPort("", strconv.Itoa(settings.Port)))
 			if err != nil {
 				return err
 			}
 			updates := update.New(version)
-			err = serve(cmd.Context(), cmd.OutOrStdout(), listener, home, store, updates)
+			err = serve(cmd.Context(), cmd.OutOrStdout(), listener, home, settings, store, updates)
 			if errors.Is(err, errRestart) {
 				return updates.Restart()
 			}
 			return err
 		},
 	}
-	cmd.Flags().IntVar(&port, "port", config.DefaultPort, "the port of the web page, instead of the one in the settings")
+	at.flags(cmd, "the port of the web page, instead of the one in the settings")
 	return cmd
 }
 
@@ -59,9 +106,13 @@ func newServe(version string) *cobra.Command {
 var errRestart = errors.New("restart")
 
 // serve answers requests until the context ends or an update needs a new start.
-func serve(ctx context.Context, out io.Writer, listener net.Listener, home string, store *config.Store, updates *update.Updater) error {
+func serve(ctx context.Context, out io.Writer, listener net.Listener, home string, settings config.Config, store *config.Store, updates *update.Updater) error {
 	// The server closes it as well, which does no harm.
 	defer func() { _ = listener.Close() }()
+	pair, err := cert.Load(home, settings.Cert, settings.Key, cert.Hosts(ctx))
+	if err != nil {
+		return fmt.Errorf("the certificate cannot be used: %w", err)
+	}
 	printers, err := fleet.Open(store, fleet.Makers)
 	if err != nil {
 		return err
@@ -72,19 +123,22 @@ func serve(ctx context.Context, out io.Writer, listener net.Listener, home strin
 		return err
 	}
 	server := &http.Server{
-		Handler: page.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute,
+		Handler: page.Handler(settings.Embed...), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute,
+		TLSConfig: &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12},
+		ErrorLog:  log.New(quietTLS{}, "", 0),
 	}
 	if err := keepCode(home, page.SetupCode()); err != nil {
 		return err
 	}
 	_, portText, _ := net.SplitHostPort(listener.Addr().String())
 	sayAddress(ctx, out, portText)
+	_, _ = fmt.Fprintf(out, "The fingerprint of its certificate (SHA-256) is %s\n", cert.Fingerprint(pair))
 	if code := page.SetupCode(); code != "" {
 		sayCode(out, code)
 	}
 	go lookForUpdate(ctx, updates)
 	ended := make(chan error, 1)
-	go func() { ended <- server.Serve(listener) }()
+	go func() { ended <- server.ServeTLS(listener, "", "") }()
 	var last error
 	select {
 	case err := <-ended:
@@ -119,13 +173,12 @@ func lookForUpdate(ctx context.Context, updates *update.Updater) {
 	}
 }
 
-// ownHost is the address other devices at home reach this one at, or localhost without a network.
-func ownHost(ctx context.Context) string {
-	// Nothing is sent: a UDP connection only picks the network card that leads out. The address is one for examples.
-	conn, err := new(net.Dialer).DialContext(ctx, "udp4", "192.0.2.1:9")
-	if err != nil {
-		return "localhost"
+// quietTLS leaves out the messages every browser causes before someone trusts the certificate.
+type quietTLS struct{}
+
+func (quietTLS) Write(message []byte) (int, error) {
+	if !bytes.Contains(message, []byte("TLS handshake error")) {
+		slog.Warn("answer a connection", "error", strings.TrimSpace(string(message)))
 	}
-	defer func() { _ = conn.Close() }()
-	return conn.LocalAddr().(*net.UDPAddr).IP.String()
+	return len(message), nil
 }

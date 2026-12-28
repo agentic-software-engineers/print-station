@@ -23,6 +23,8 @@ The installer checks the download, puts the program into `~/.local/bin`, and ask
 
 The installer prints the address of the page and a setup code. Open the address on any device in your home network, enter the code, and choose a password. Everyone at home uses this one password, and each device stays signed in.
 
+The browser warns once on each device, since Print Station made the [certificate](./service.mdx#the-certificate) of the page itself. Go on to the page anyway.
+
 Without the service, start Print Station yourself, and it prints both as well:
 
 ```sh
@@ -43,4 +45,4 @@ More printers follow in the settings.
 
 ## Keep it at home
 
-The page speaks plain HTTP, so keep it inside your home network and do not open it to the internet.
+The page only speaks HTTPS, so nobody in the network can read along. It is still made for your home network, so do not open it to the internet.
