@@ -1,3 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 384"><defs><linearGradient id="tide" x1="20" y1="20" x2="364" y2="364" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#4BDFCB"/><stop offset=".45" stop-color="#27BBE5"/><stop offset="1" stop-color="#3B6FE0"/></linearGradient></defs><rect width="384" height="384" rx="84" fill="#0d0f0f"/><g fill="none" stroke="url(#tide)" stroke-linecap="round" stroke-linejoin="round" stroke-width="22" transform="translate(54 54) scale(.72)">
-<path d="M72 342V76a34 34 0 0 1 34-34H278a34 34 0 0 1 34 34V342M42 342H342M152 42V106H232V42M166 106L192 142L218 106M164 198H220M144 246H240M124 294H260"/>
-</g></svg>
