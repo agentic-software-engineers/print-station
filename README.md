@@ -46,7 +46,11 @@ The options go behind the command, for example `| sh -s -- --service --port 9000
 | `print-station uninstall` | removes the service and the program |
 | `journalctl --user -u print-station` | shows what the service says |
 
-The settings and your files are in `~/.config/print-station`, which only its owner can read. They stay when you install another version or remove the program. `PRINT_STATION_HOME` names another folder. Keep the page inside your home network: it speaks plain HTTP.
+The settings and your files are in `~/.config/print-station`, which only its owner can read. They stay when you install another version or remove the program. `PRINT_STATION_HOME` names another folder. Keep the page inside your home network.
+
+The page only speaks HTTPS. When it starts for the first time, Print Station makes a certificate that it signs itself, and browsers warn about it once. `print-station serve` and `journalctl --user -u print-station` show its fingerprint to compare. Print Station makes a new one when the old one ends soon, or when the address of the computer has changed at a start. Browsers then warn again.
+
+To use a certificate of your own, such as one of `mkcert`, run `print-station service install --cert cert.pem --key key.pem`.
 
 To run it from the source instead, use `go run ./cmd/print-station serve`.
 
@@ -61,7 +65,7 @@ To run it from the source instead, use `go run ./cmd/print-station serve`.
 Create a token in the settings of the page and send it along.
 
 ```sh
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/printers
+curl --cacert ~/.config/print-station/cert.pem -H "Authorization: Bearer $TOKEN" https://localhost:8080/api/printers
 ```
 
 | Request | Answer |

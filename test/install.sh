@@ -47,11 +47,11 @@ want "${said}" "starts by itself with the computer"
 want "${said}" ":9123"
 want "${said}" "The setup code is "
 want "$(loginctl show-user "$(id -un)" --property=Linger)" "Linger=yes"
-curl -fsS http://127.0.0.1:9123/api/state
+curl -fsSk https://127.0.0.1:9123/api/state
 
 echo "== the setup and a new version, which keeps the port and the password"
 code=$(printf '%s' "${said}" | sed -n 's/.*The setup code is //p')
-curl -fsS -d "{\"code\":\"${code}\",\"password\":\"only for this test\"}" http://127.0.0.1:9123/api/setup
+curl -fsSk -d "{\"code\":\"${code}\",\"password\":\"only for this test\"}" https://127.0.0.1:9123/api/setup
 said=$(sh install.sh </dev/null)
 want "${said}" ":9123"
 case "${said}" in *"setup code"*)
@@ -59,7 +59,7 @@ case "${said}" in *"setup code"*)
 	exit 1
 	;;
 esac
-want "$(curl -fsS http://127.0.0.1:9123/api/state)" '"ready":true'
+want "$(curl -fsSk https://127.0.0.1:9123/api/state)" '"ready":true'
 
 echo "== a crash"
 systemctl --user kill --signal=KILL print-station

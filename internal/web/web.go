@@ -259,7 +259,7 @@ func (s *Server) setup(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	signIn(w, r, s.store.Get())
+	signIn(w, s.store.Get())
 	return done(w, nil)
 }
 
@@ -276,12 +276,12 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 		return errPassword
 	}
 	s.guard.right(r)
-	signIn(w, r, c)
+	signIn(w, c)
 	return done(w, nil)
 }
 
-func (s *Server) logout(w http.ResponseWriter, r *http.Request) error {
-	signOut(w, r)
+func (s *Server) logout(w http.ResponseWriter, _ *http.Request) error {
+	signOut(w)
 	return done(w, nil)
 }
 

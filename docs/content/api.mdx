@@ -6,8 +6,10 @@ description: What other programs can do with Print Station.
 Create a token in the settings of the page, and send it along with every request:
 
 ```sh
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/api/printers
+curl --cacert ~/.config/print-station/cert.pem -H "Authorization: Bearer $TOKEN" https://localhost:8080/api/printers
 ```
+
+The page only speaks HTTPS, with a [certificate of its own](./service.mdx#the-certificate). `--cacert` tells `curl` to trust it. On another device, copy `cert.pem` there first, but never `key.pem`.
 
 There is one token at a time, and the page shows it only once. A new one replaces the old one. Only a person on the page starts or resumes a print, since someone has to see that the bed is empty.
 

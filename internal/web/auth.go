@@ -73,20 +73,19 @@ func signature(c config.Config, until string) string {
 	return base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
 
-func signIn(w http.ResponseWriter, r *http.Request, c config.Config) {
+func signIn(w http.ResponseWriter, c config.Config) {
 	until := strconv.FormatInt(time.Now().Add(signedInFor).Unix(), 10)
-	setCookie(w, r, until+"."+signature(c, until), int(signedInFor.Seconds()))
+	setCookie(w, until+"."+signature(c, until), int(signedInFor.Seconds()))
 }
 
-func signOut(w http.ResponseWriter, r *http.Request) {
-	setCookie(w, r, "", -1)
+func signOut(w http.ResponseWriter) {
+	setCookie(w, "", -1)
 }
 
-func setCookie(w http.ResponseWriter, r *http.Request, value string, age int) {
-	//nolint:gosec // In the home network the page also runs without TLS, where a secure cookie would not arrive.
+func setCookie(w http.ResponseWriter, value string, age int) {
 	http.SetCookie(w, &http.Cookie{
 		Name: cookieName, Value: value, Path: "/", MaxAge: age,
-		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: r.TLS != nil,
+		HttpOnly: true, SameSite: http.SameSiteStrictMode, Secure: true,
 	})
 }
 

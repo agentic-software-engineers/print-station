@@ -15,6 +15,18 @@ As a service, Print Station runs in the background and starts by itself with the
 | `print-station uninstall` | removes the service and the program |
 | `journalctl --user -u print-station` | shows what the service says |
 
+## The certificate
+
+The page only speaks HTTPS. When it starts for the first time, Print Station makes a certificate that it signs itself, and browsers warn about it once. `print-station serve` and `journalctl --user -u print-station` show its fingerprint to compare. Print Station makes a new one when the old one ends soon, or when the address of the computer has changed at a start. Browsers then warn again.
+
+To use a certificate of your own, such as one of `mkcert`, name its files:
+
+```sh
+print-station service install --cert cert.pem --key key.pem
+```
+
+The service reads both files where they are, each time it starts.
+
 ## Updates
 
 When it starts, Print Station asks GitHub once whether there is a newer version. If there is, a button appears beside the settings. **Look for updates** in the settings asks again at any time.

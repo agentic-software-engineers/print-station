@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"cmp"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/agentic-software-engineers/print-station/internal/cert"
 	"github.com/agentic-software-engineers/print-station/internal/config"
 	"github.com/agentic-software-engineers/print-station/internal/service"
 )
@@ -31,21 +34,24 @@ func newService() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE:  func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	var port int
+	var at place
 	install := &cobra.Command{
 		Use:   "install",
 		Short: "Install the service and start it",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if !cmd.Flags().Changed("port") {
-				port = 0
-			} else if port < 1 || port > 65535 {
+			if at.port < 1 || at.port > 65535 {
 				return errors.New("a port is a number from 1 to 65535")
 			}
-			return installService(cmd.Context(), cmd.OutOrStdout(), port)
+			change := func(c *config.Config) error { return at.apply(cmd, c) }
+			// A mistake shows before the running service is stopped.
+			if err := errors.Join(at.whole(), change(new(config.Config))); err != nil {
+				return err
+			}
+			return installService(cmd.Context(), cmd.OutOrStdout(), change)
 		},
 	}
-	install.Flags().IntVar(&port, "port", config.DefaultPort, "the port of the web page from now on")
+	at.flags(install, "the port of the web page from now on")
 	remove := &cobra.Command{
 		Use:   "remove",
 		Short: "Stop the service and remove it, and keep the program and its data",
@@ -72,8 +78,25 @@ func newService() *cobra.Command {
 	return cmd
 }
 
-// installService sets up the service. A port of 0 leaves the one in the settings.
-func installService(ctx context.Context, out io.Writer, port int) error {
+// whole makes full paths of the files, since the service starts in another folder, and checks them.
+func (p *place) whole() (err error) {
+	if p.cert == "" || p.key == "" {
+		return nil
+	}
+	if p.cert, err = filepath.Abs(p.cert); err != nil {
+		return err
+	}
+	if p.key, err = filepath.Abs(p.key); err != nil {
+		return err
+	}
+	if _, err := tls.LoadX509KeyPair(p.cert, p.key); err != nil {
+		return fmt.Errorf("the certificate cannot be used: %w", err)
+	}
+	return nil
+}
+
+// installService sets up the service with a change of the settings.
+func installService(ctx context.Context, out io.Writer, change func(*config.Config) error) error {
 	s, err := service.New(out)
 	if err != nil {
 		return err
@@ -90,11 +113,11 @@ func installService(ctx context.Context, out io.Writer, port int) error {
 	if err := s.Ready(ctx); err != nil {
 		return err
 	}
-	// The running service would write its own settings over the new port.
+	// The running service would write its own settings over the new ones.
 	if err := s.Stop(ctx); err != nil {
 		return err
 	}
-	port, err = setUp(ctx, s, program, home, port)
+	port, err := setUp(ctx, s, program, home, change)
 	if err != nil {
 		// A service that ran before goes on the way it was.
 		return errors.Join(err, s.Start(context.WithoutCancel(ctx)))
@@ -111,15 +134,17 @@ func installService(ctx context.Context, out io.Writer, port int) error {
 	return showService(ctx, out)
 }
 
-// setUp saves the port, installs the service and gives the port it uses.
-func setUp(ctx context.Context, s *service.Service, program, home string, port int) (int, error) {
+// setUp saves the settings, installs the service and gives the port it uses.
+func setUp(ctx context.Context, s *service.Service, program, home string, change func(*config.Config) error) (int, error) {
 	store, err := config.Open(home)
 	if err != nil {
 		return 0, err
 	}
-	if port == 0 {
-		port = store.Get().Port
+	next := store.Get()
+	if err := change(&next); err != nil {
+		return 0, err
 	}
+	port := next.Port
 	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", net.JoinHostPort("", strconv.Itoa(port)))
 	if err != nil {
 		return 0, fmt.Errorf("the port %d cannot be used. End a Print Station that runs by hand, or choose another port with --port: %w", port, err)
@@ -127,8 +152,8 @@ func setUp(ctx context.Context, s *service.Service, program, home string, port i
 	if err := listener.Close(); err != nil {
 		return 0, err
 	}
-	if port != store.Get().Port {
-		if err := store.Update(func(c *config.Config) error { c.Port = port; return nil }); err != nil {
+	if next.Port != store.Get().Port || next.Cert != store.Get().Cert || next.Key != store.Get().Key {
+		if err := store.Update(change); err != nil {
 			return 0, err
 		}
 	}
@@ -195,12 +220,17 @@ func waitForPage(ctx context.Context, port int) (ready bool, err error) {
 	}
 }
 
+// ownPage asks the service on this computer. Its certificate is mostly signed by itself, and nothing secret is asked.
+var ownPage = &http.Client{
+	Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}, //nolint:gosec // See above.
+}
+
 func askPage(ctx context.Context, port int) (ready bool, err error) {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+strconv.Itoa(port)+"/api/state", nil)
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://127.0.0.1:"+strconv.Itoa(port)+"/api/state", nil)
 	if err != nil {
 		return false, err
 	}
-	response, err := http.DefaultClient.Do(request)
+	response, err := ownPage.Do(request)
 	if err != nil {
 		return false, err
 	}
@@ -221,7 +251,7 @@ func codePath(home string) string {
 }
 
 func sayAddress(ctx context.Context, out io.Writer, port string) {
-	_, _ = fmt.Fprintf(out, "Print Station runs at http://%s\n", net.JoinHostPort(ownHost(ctx), port))
+	_, _ = fmt.Fprintf(out, "Print Station runs at https://%s\n", net.JoinHostPort(cmp.Or(cert.OwnIP(ctx), "localhost"), port))
 }
 
 func sayCode(out io.Writer, code string) {
