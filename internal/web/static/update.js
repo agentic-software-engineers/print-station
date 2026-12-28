@@ -1,6 +1,6 @@
 // A newer version: the hint in the menu, and the update in the settings.
 
-import { $, ask, attempt, during, say, wait } from "./core.js";
+import { $, ask, attempt, confirmed, during, say, wait } from "./core.js";
 
 let version = "";
 let newer = "";
@@ -40,6 +40,7 @@ $("#update-check").addEventListener("click", () => attempt($("#update-error"), a
 }));
 
 $("#update-go").addEventListener("click", () => attempt($("#update-error"), async () => {
+  if (!await confirmed(say("update.sure", { newer }), say("update.go"))) return;
   running = true;
   drawUpdate();
   try {

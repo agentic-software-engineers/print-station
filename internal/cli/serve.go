@@ -30,12 +30,14 @@ import (
 // place is where the page is, the certificate it shows and who may embed it, as far as the command names them.
 type place struct {
 	port      int
+	lan       bool
 	cert, key string
 	embed     []string
 }
 
 func (p *place) flags(cmd *cobra.Command, port string) {
 	cmd.Flags().IntVar(&p.port, "port", config.DefaultPort, port)
+	cmd.Flags().BoolVar(&p.lan, "lan", false, "open the page to the whole network instead of only this computer")
 	cmd.Flags().StringVar(&p.cert, "cert", "", "the file of a certificate of your own, instead of the one Print Station makes")
 	cmd.Flags().StringVar(&p.key, "key", "", "the file of the key to it")
 	cmd.MarkFlagsRequiredTogether("cert", "key")
@@ -46,6 +48,9 @@ func (p *place) flags(cmd *cobra.Command, port string) {
 func (p *place) apply(cmd *cobra.Command, c *config.Config) error {
 	if cmd.Flags().Changed("port") {
 		c.Port = p.port
+	}
+	if cmd.Flags().Changed("lan") {
+		c.LAN = p.lan
 	}
 	if cmd.Flags().Changed("cert") {
 		if p.cert == "" || p.key == "" {
@@ -64,6 +69,15 @@ func (p *place) apply(cmd *cobra.Command, c *config.Config) error {
 		}
 	}
 	return nil
+}
+
+// address is where the page listens.
+func address(c config.Config) string {
+	host := "127.0.0.1"
+	if c.LAN {
+		host = ""
+	}
+	return net.JoinHostPort(host, strconv.Itoa(c.Port))
 }
 
 // newServe is the command print-station serve.
@@ -86,7 +100,7 @@ func newServe(version string) *cobra.Command {
 			if err := at.apply(cmd, &settings); err != nil {
 				return err
 			}
-			listener, err := new(net.ListenConfig).Listen(cmd.Context(), "tcp", net.JoinHostPort("", strconv.Itoa(settings.Port)))
+			listener, err := new(net.ListenConfig).Listen(cmd.Context(), "tcp", address(settings))
 			if err != nil {
 				return err
 			}
@@ -109,7 +123,7 @@ var errRestart = errors.New("restart")
 func serve(ctx context.Context, out io.Writer, listener net.Listener, home string, settings config.Config, store *config.Store, updates *update.Updater) error {
 	// The server closes it as well, which does no harm.
 	defer func() { _ = listener.Close() }()
-	pair, err := cert.Load(home, settings.Cert, settings.Key, cert.Hosts(ctx))
+	pair, err := cert.Load(home, settings.Cert, settings.Key, cert.Hosts(ctx, settings.LAN))
 	if err != nil {
 		return fmt.Errorf("the certificate cannot be used: %w", err)
 	}
@@ -130,8 +144,7 @@ func serve(ctx context.Context, out io.Writer, listener net.Listener, home strin
 	if err := keepCode(home, page.SetupCode()); err != nil {
 		return err
 	}
-	_, portText, _ := net.SplitHostPort(listener.Addr().String())
-	sayAddress(ctx, out, portText)
+	sayAddress(ctx, out, settings)
 	_, _ = fmt.Fprintf(out, "The fingerprint of its certificate (SHA-256) is %s\n", cert.Fingerprint(pair))
 	if code := page.SetupCode(); code != "" {
 		sayCode(out, code)

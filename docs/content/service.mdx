@@ -10,10 +10,20 @@ As a service, Print Station runs in the background and starts by itself with the
 | Command | Effect |
 |---|---|
 | `print-station service status` | shows whether the service runs, the address, and the setup code until the setup is done |
-| `print-station service install` | installs the service, or gives it another port with `--port` |
+| `print-station service install` | installs the service, or changes it, for example with `--port`, `--lan` or `--lan=false` |
 | `print-station service remove` | removes the service and keeps the program |
 | `print-station uninstall` | removes the service and the program |
 | `journalctl --user -u print-station` | shows what the service says |
+
+## Open it to the network
+
+Only the computer Print Station runs on can open the page at first. To open it to every device in your home network:
+
+```sh
+print-station service install --lan
+```
+
+An update keeps this. `--lan=false` takes it back. Without the service, use `print-station serve --lan`.
 
 ## The certificate
 
@@ -41,7 +51,7 @@ Both pages need the same name or IP address, and only the port differs. Otherwis
 
 ## Updates
 
-When it starts, Print Station asks GitHub once whether there is a newer version. If there is, a button appears beside the settings. **Look for updates** in the settings asks again at any time.
+When it starts, Print Station asks GitHub once whether there is a newer version. If there is, an icon appears beside the settings. **Look for updates** in the settings asks again at any time.
 
 **Update now** checks the download, puts it in place and starts Print Station again with the same settings. Prints go on in the printer. Only while a file is being copied to a printer, the update has to wait.
 
@@ -60,6 +70,7 @@ curl -fsSL https://github.com/agentic-software-engineers/print-station/releases/
 | `--service` | installs the service without asking |
 | `--no-service` | installs only the program |
 | `--port 9000` | the port of the service, 8080 without it |
+| `--lan` | opens the page to the whole network instead of only this computer |
 | `--version 1.0.0` | installs this version instead of the latest |
 
 ## Where the data is

@@ -11,20 +11,25 @@
 </head>
 <body>
   <header>
-    <img src="mark.svg" alt="" width="40" height="40">
+    <img src="mark.svg" alt="" width="30" height="30">
     <h1 data-text="title"></h1>
-    <button id="open-update" data-text="update" hidden></button>
-    <button id="open-settings" class="quiet" data-text="settings" hidden></button>
-    <select id="language-top" data-label="settings.language"></select>
+    <nav data-label="menu">
+      <a id="to-files" class="tool" href="#/files" data-label="menu.files" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span data-text="menu.files"></span></a>
+      <div id="to-printers" hidden>
+        <a class="tool" href="#" data-label="menu.printers"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15M3 20h18M10 4v4h4V4M12 8v3M8 16h8"/></svg><span data-text="menu.printers"></span></a>
+        <button class="tool" data-label="menu.printers" aria-expanded="false" aria-controls="printer-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15M3 20h18M10 4v4h4V4M12 8v3M8 16h8"/></svg><span data-text="menu.printers"></span><svg class="fold" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <ul id="printer-menu"></ul>
+      </div>
+      <button id="open-settings" class="tool" data-label="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M18 7h2M4 17h2M12 17h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg><span data-text="settings"></span></button>
+      <button id="open-update" class="tool newer" data-label="update.hint" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M8.5 13l3.5 3.5 3.5-3.5"/></svg></button>
+    </nav>
   </header>
-
-  <nav id="tabs" data-label="tabs" hidden></nav>
 
   <main>
     <p id="notice" class="error" role="alert" hidden></p>
 
     <form id="setup" class="card welcome" hidden>
-      <img src="mark.svg" alt="" width="96" height="96">
+      <img src="mark.svg" alt="" width="88" height="88">
       <h2 data-text="setup.title"></h2>
       <p data-text="setup.text"></p>
       <label><span data-text="setup.code"></span>
@@ -35,28 +40,31 @@
         <small data-text="setup.password.help"></small></label>
       <p class="error" role="alert" hidden></p>
       <button class="main" data-text="setup.go"></button>
+      <span class="select"><select class="language" data-label="settings.language"></select></span>
     </form>
 
     <form id="login" class="card welcome" hidden>
-      <img src="mark.svg" alt="" width="96" height="96">
+      <img src="mark.svg" alt="" width="88" height="88">
       <h2 data-text="login.title"></h2>
-      <p data-text="login.text"></p>
       <label><span data-text="login.password"></span>
         <input name="password" type="password" required autocomplete="current-password"></label>
       <p class="error" role="alert" hidden></p>
       <button class="main" data-text="login.go"></button>
+      <span class="select"><select class="language" data-label="settings.language"></select></span>
     </form>
 
     <div id="printers"></div>
 
-    <section id="files" class="card" hidden>
-      <h2 data-text="files.title"></h2>
-      <p id="files-error" class="error" role="alert" hidden></p>
-      <div class="tiles">
-        <div id="file-list"></div>
-        <label id="bring" class="tile"><b aria-hidden="true">+</b><span data-text="files.add"></span>
+    <section id="files" hidden>
+      <div class="top">
+        <h2 data-text="files.title"></h2>
+        <input id="search" type="search" autocomplete="off" data-label="files.search" data-example="files.search" hidden>
+        <label id="bring"><b aria-hidden="true">+</b><span data-text="files.add"></span>
           <input type="file" accept=".3mf" multiple></label>
       </div>
+      <p id="files-error" class="error" role="alert" hidden></p>
+      <div id="file-list"></div>
+      <p id="files-none" class="hint" role="status"></p>
       <small data-text="files.help"></small>
     </section>
 
@@ -83,26 +91,30 @@
 
   <template id="printer">
     <article class="card printer">
-      <p class="name"><a></a></p>
-      <h2 class="state" role="status"></h2>
-      <p class="problem error" data-text="problem" hidden></p>
+      <div class="head">
+        <p class="name"><a></a></p>
+        <h2 class="state" role="status"></h2>
+        <p class="problem error" data-text="problem" hidden></p>
+      </div>
       <figure>
         <img data-alt="camera" alt="" hidden>
         <figcaption></figcaption>
       </figure>
-      <p class="next" data-text="next" hidden></p>
-      <div class="job" hidden>
-        <div class="line"><span class="percent"></span><span class="finish"></span></div>
-        <progress max="100" value="0"></progress>
-        <p class="title"></p>
+      <div class="about">
+        <p class="next" data-text="next" hidden></p>
+        <div class="job" hidden>
+          <div class="line"><span class="percent"></span><span class="finish"></span></div>
+          <progress max="100" value="0"></progress>
+          <p class="title"></p>
+        </div>
+        <p class="failed error" role="alert" hidden></p>
+        <div class="actions row" hidden></div>
+        <section class="facts">
+          <h3 data-text="details"></h3>
+          <dl></dl>
+        </section>
+        <button class="stored" data-text="stored"></button>
       </div>
-      <p class="failed error" role="alert" hidden></p>
-      <div class="actions row" hidden></div>
-      <section class="facts">
-        <h3 data-text="details"></h3>
-        <dl></dl>
-      </section>
-      <button class="stored" data-text="stored"></button>
     </article>
   </template>
 
@@ -135,6 +147,10 @@
     <small id="print-not" hidden></small>
     <button id="remove-file"></button>
   </dialog>
+
+  <template id="listed-printer">
+    <li><strong></strong><button class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></li>
+  </template>
 
   <template id="stored-file">
     <li>
@@ -174,31 +190,28 @@
   </dialog>
 
   <dialog id="settings" aria-labelledby="settings-title">
-    <div class="line">
-      <h2 id="settings-title" data-text="settings"></h2>
-      <button id="close-settings" class="quiet" data-text="close"></button>
-    </div>
+    <h2 id="settings-title" data-text="settings"></h2>
     <p class="error" role="alert" hidden></p>
     <section>
       <h3 data-text="settings.language"></h3>
-      <select id="language" data-label="settings.language"></select>
+      <span class="select"><select class="language" data-label="settings.language"></select></span>
     </section>
     <section>
-      <h3 id="look-label" data-text="settings.look"></h3>
-      <div id="looks" class="row" role="group" aria-labelledby="look-label">
-        <button data-look="" data-text="settings.look.auto"></button>
-        <button data-look="light" data-text="settings.look.light"></button>
-        <button data-look="dark" data-text="settings.look.dark"></button>
+      <h3 id="look-title" data-text="settings.look"></h3>
+      <div id="looks" class="choices" role="radiogroup" aria-labelledby="look-title">
+        <label><input type="radio" name="look" value=""><span data-text="settings.look.auto"></span></label>
+        <label><input type="radio" name="look" value="light"><span data-text="settings.look.light"></span></label>
+        <label><input type="radio" name="look" value="dark"><span data-text="settings.look.dark"></span></label>
       </div>
     </section>
     <section>
       <h3 data-text="settings.printers"></h3>
       <ul id="printer-list"></ul>
-      <button id="open-add" data-text="add.title"></button>
+      <div class="row"><button id="open-add" data-text="add.title"></button></div>
     </section>
     <section>
       <h3 data-text="settings.token"></h3>
-      <p data-text="settings.token.text"></p>
+      <p class="muted" data-text="settings.token.text"></p>
       <p id="token-state"></p>
       <div id="token" hidden>
         <p data-text="settings.token.once"></p>
@@ -206,22 +219,33 @@
       </div>
       <div class="row">
         <button id="new-token"></button>
-        <button id="remove-token" hidden></button>
+        <button id="remove-token" class="danger" data-text="settings.token.remove" hidden></button>
       </div>
     </section>
     <section id="update">
       <h3 data-text="update"></h3>
       <p id="update-state" role="status"></p>
+      <p id="update-error" class="error" role="alert" hidden></p>
       <div class="row">
         <button id="update-go" class="main" data-text="update.go" hidden></button>
         <button id="update-check" data-text="update.check"></button>
       </div>
-      <p id="update-error" class="error" role="alert" hidden></p>
+      <small><a href="licenses.txt" target="_blank" data-text="settings.licenses"></a></small>
     </section>
-    <section>
-      <button id="logout" data-text="settings.logout"></button>
-      <small><span id="version"></span> · <a href="licenses.txt" target="_blank" data-text="settings.licenses"></a></small>
-    </section>
+    <div class="row">
+      <button id="close-settings" data-text="close"></button>
+      <button id="logout" class="quiet" data-text="settings.logout"></button>
+    </div>
+  </dialog>
+
+  <dialog id="ask" aria-labelledby="ask-text">
+    <form method="dialog">
+      <p id="ask-text"></p>
+      <div class="row">
+        <button id="ask-yes" class="danger-main" value="yes"></button>
+        <button class="quiet" value="" autofocus data-text="cancel"></button>
+      </div>
+    </form>
   </dialog>
 </body>
 </html>

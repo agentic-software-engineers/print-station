@@ -117,12 +117,12 @@ func installService(ctx context.Context, out io.Writer, change func(*config.Conf
 	if err := s.Stop(ctx); err != nil {
 		return err
 	}
-	port, err := setUp(ctx, s, program, home, change)
+	settings, err := setUp(ctx, s, program, home, change)
 	if err != nil {
 		// A service that ran before goes on the way it was.
 		return errors.Join(err, s.Start(context.WithoutCancel(ctx)))
 	}
-	if _, err := waitForPage(ctx, port); err != nil {
+	if _, err := waitForPage(ctx, settings.Port); err != nil {
 		return fmt.Errorf("the service does not answer, see: journalctl --user -u %s", service.Name)
 	}
 	if lingers {
@@ -134,28 +134,27 @@ func installService(ctx context.Context, out io.Writer, change func(*config.Conf
 	return showService(ctx, out)
 }
 
-// setUp saves the settings, installs the service and gives the port it uses.
-func setUp(ctx context.Context, s *service.Service, program, home string, change func(*config.Config) error) (int, error) {
+// setUp saves the settings, installs the service and gives what holds now.
+func setUp(ctx context.Context, s *service.Service, program, home string, change func(*config.Config) error) (config.Config, error) {
 	store, err := config.Open(home)
 	if err != nil {
-		return 0, err
+		return config.Config{}, err
 	}
 	next := store.Get()
 	if err := change(&next); err != nil {
-		return 0, err
+		return config.Config{}, err
 	}
-	port := next.Port
-	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", net.JoinHostPort("", strconv.Itoa(port)))
+	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", address(next))
 	if err != nil {
-		return 0, fmt.Errorf("the port %d cannot be used. End a Print Station that runs by hand, or choose another port with --port: %w", port, err)
+		return config.Config{}, fmt.Errorf("the port %d cannot be used. End a Print Station that runs by hand, or choose another port with --port: %w", next.Port, err)
 	}
 	if err := listener.Close(); err != nil {
-		return 0, err
+		return config.Config{}, err
 	}
 	if err := store.Update(change); err != nil {
-		return 0, err
+		return config.Config{}, err
 	}
-	return port, s.Install(ctx, program, os.Getenv(config.HomeVariable))
+	return next, s.Install(ctx, program, os.Getenv(config.HomeVariable))
 }
 
 // warnLockedHome says when the folder of a user only opens with their sign-in, before which no service can start.
@@ -184,12 +183,12 @@ func showService(ctx context.Context, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	port := store.Get().Port
-	ready, err := waitForPage(ctx, port)
+	settings := store.Get()
+	ready, err := waitForPage(ctx, settings.Port)
 	if err != nil {
 		return err
 	}
-	sayAddress(ctx, out, strconv.Itoa(port))
+	sayAddress(ctx, out, settings)
 	if ready {
 		return nil
 	}
@@ -248,8 +247,16 @@ func codePath(home string) string {
 	return filepath.Join(home, "setup-code")
 }
 
-func sayAddress(ctx context.Context, out io.Writer, port string) {
-	_, _ = fmt.Fprintf(out, "Print Station runs at https://%s\n", net.JoinHostPort(cmp.Or(cert.OwnIP(ctx), "localhost"), port))
+// sayAddress names the address for the browser, which is the one in the network when the page is open to it.
+func sayAddress(ctx context.Context, out io.Writer, c config.Config) {
+	host := "localhost"
+	if c.LAN {
+		host = cmp.Or(cert.OwnIP(ctx), host)
+	}
+	_, _ = fmt.Fprintf(out, "Print Station runs at https://%s\n", net.JoinHostPort(host, strconv.Itoa(c.Port)))
+	if !c.LAN {
+		_, _ = fmt.Fprintln(out, "Only this computer can open it. To open it to the whole network, add --lan")
+	}
 }
 
 func sayCode(out io.Writer, code string) {

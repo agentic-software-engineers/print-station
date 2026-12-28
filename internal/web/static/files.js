@@ -24,13 +24,23 @@ export async function loadFiles() {
   drawFiles();
 }
 
+// FEW is how many files are found at a glance, without a search.
+const FEW = 6;
+
 export function drawFiles() {
-  $("#file-list").replaceChildren(...files.map((file) => {
+  const search = $("#search");
+  search.hidden = files.length <= FEW;
+  if (search.hidden) search.value = "";
+  const wanted = search.value.trim().toLowerCase();
+  const found = files.filter(({ name }) => name.toLowerCase().includes(wanted));
+  $("#files-none").textContent = files.length && !found.length ? say("files.nothing") : "";
+  $("#file-list").replaceChildren(...found.map((file) => {
     const card = $("#file").content.cloneNode(true).firstElementChild;
     const image = $("img", card);
     image.src = `${plateAt(file, file.plates[0])}/picture`;
     image.onerror = () => { image.src = "mark.svg"; };
     $(".title", card).textContent = file.name;
+    card.title = file.name;
     const seconds = file.plates.reduce((sum, plate) => sum + (plate.seconds ?? 0), 0);
     $("small", card).textContent = seconds ? duration(seconds) : "";
     card.addEventListener("click", () => openFile(file));
@@ -38,6 +48,8 @@ export function drawFiles() {
   }));
   if (opened) drawOpened();
 }
+
+$("#search").addEventListener("input", drawFiles);
 
 // Bringing in files
 
@@ -69,6 +81,9 @@ async function bring(chosen) {
   input.disabled = false;
   input.value = "";
   if (!last) return;
+  // A new file shows up, whatever someone searched for before.
+  $("#search").value = "";
+  drawFiles();
   await loadFiles().catch((problem) => show(place, problem));
   // Someone who has something open by now is not interrupted.
   if (chosen.length === 1 && !$("dialog[open]")) openFile(last);

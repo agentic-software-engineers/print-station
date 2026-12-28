@@ -15,7 +15,7 @@ export function translate(root) {
   for (const element of root.querySelectorAll("[data-example]")) element.placeholder = say(element.dataset.example);
   for (const element of root.querySelectorAll("[data-label]")) {
     element.setAttribute("aria-label", say(element.dataset.label));
-    if (element.matches(".icon")) element.title = say(element.dataset.label);
+    if (element.matches(".icon, .tool")) element.title = say(element.dataset.label);
   }
   for (const element of root.querySelectorAll("[data-alt]")) element.alt = say(element.dataset.alt);
 }
@@ -70,6 +70,18 @@ export async function during(element, text, action) {
     // Whoever wrote something else meanwhile knows better.
     if (text && element.textContent === text) element.textContent = before;
   }
+}
+
+// confirmed asks a question in a window of its own, and says whether the answer is yes.
+export function confirmed(question, yes) {
+  const dialog = $("#ask");
+  $("#ask-text").textContent = question;
+  $("#ask-yes").textContent = yes;
+  dialog.returnValue = "";
+  dialog.showModal();
+  return new Promise((done) => {
+    dialog.addEventListener("close", () => done(dialog.returnValue === "yes"), { once: true });
+  });
 }
 
 // askTwice runs the action of a button on its second press, and shows a question after the first.

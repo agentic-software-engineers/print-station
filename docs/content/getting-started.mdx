@@ -11,10 +11,10 @@ You need a computer with Linux that is always on, such as a small server or a Ra
 ## Install it
 
 ```sh
-curl -fsSL https://github.com/agentic-software-engineers/print-station/releases/latest/download/install.sh | sh
+curl -fsSL https://github.com/agentic-software-engineers/print-station/releases/latest/download/install.sh | sh -s -- --lan
 ```
 
-The installer checks the download, puts the program into `~/.local/bin`, and asks whether Print Station should run as a [service](./service.mdx). Say yes, and it starts by itself with the computer.
+The installer checks the download, puts the program into `~/.local/bin`, and runs Print Station as a [service](./service.mdx), which starts by itself with the computer. `--lan` opens the page to every device in your home network. Without it, only this computer can open the page.
 
 </div>
 <div className="fd-step">
@@ -28,7 +28,7 @@ The browser warns once on each device, since Print Station made the [certificate
 Without the service, start Print Station yourself, and it prints both as well:
 
 ```sh
-print-station serve
+print-station serve --lan
 ```
 
 </div>

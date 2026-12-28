@@ -25,9 +25,9 @@ On a computer with Linux that is always on, such as a small server or a Raspberr
 curl -fsSL https://github.com/agentic-software-engineers/print-station/releases/latest/download/install.sh | sh
 ```
 
-It checks the download, puts the program into `~/.local/bin`, and asks whether Print Station should run as a service. A service runs in the background and starts by itself with the computer, also while nobody is signed in. For that, it asks for the password of `sudo` once. Then open the address it prints, from any device in your home network. The page asks for the setup code that is printed too, a new password, and the IP address and access code of your printer.
+It checks the download, puts the program into `~/.local/bin`, and asks whether Print Station should run as a service. A service runs in the background and starts by itself with the computer, also while nobody is signed in. For that, it asks for the password of `sudo` once. Then open the address it prints. Only this computer can open the page, unless you add `--lan`: then every device in your home network can. The page asks for the setup code that is printed too, a new password, and the IP address and access code of your printer.
 
-When it starts, Print Station asks GitHub once whether there is a newer version. The page then shows a button beside the settings, and a click there installs it. Prints go on during an update.
+When it starts, Print Station asks GitHub once whether there is a newer version. The page then shows an icon beside the settings, which leads to the update. Prints go on during an update.
 
 The options go behind the command, for example `| sh -s -- --service --port 9000`:
 
@@ -36,12 +36,13 @@ The options go behind the command, for example `| sh -s -- --service --port 9000
 | `--service` | installs the service without asking |
 | `--no-service` | installs only the program, which `print-station serve` starts |
 | `--port 9000` | the port of the service, 8080 without it |
+| `--lan` | opens the page to the whole network instead of only this computer |
 | `--version 1.0.0` | installs this version instead of the latest |
 
 | Command | Effect |
 |---|---|
 | `print-station service status` | shows whether the service runs, the address, and the setup code until the setup is done |
-| `print-station service install` | installs the service later, or gives it another port with `--port` |
+| `print-station service install` | installs the service later, or changes it, for example with `--port`, `--lan` or `--lan=false` |
 | `print-station service remove` | removes the service and keeps the program |
 | `print-station uninstall` | removes the service and the program |
 | `journalctl --user -u print-station` | shows what the service says |
@@ -54,7 +55,7 @@ To use a certificate of your own, such as one of `mkcert`, run `print-station se
 
 To show Print Station inside another page, such as Shellflix, name its address: `print-station service install --embed https://localhost:8183`. Open both with the same name or IP address, since the browser does not send the sign-in along otherwise.
 
-To run it from the source instead, use `go run ./cmd/print-station serve`.
+To run it from the source instead, use `go run ./cmd/print-station serve`, also with `--lan`.
 
 ## Printers
 
