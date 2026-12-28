@@ -45,6 +45,7 @@ echo "== the service"
 said=$(sh install.sh --service --port 9123)
 want "${said}" "starts by itself with the computer"
 want "${said}" ":9123"
+want "${said}" "https://localhost:9123"
 want "${said}" "The setup code is "
 want "$(loginctl show-user "$(id -un)" --property=Linger)" "Linger=yes"
 curl -fsSk https://127.0.0.1:9123/api/state
@@ -60,6 +61,13 @@ case "${said}" in *"setup code"*)
 	;;
 esac
 want "$(curl -fsSk https://127.0.0.1:9123/api/state)" '"ready":true'
+
+echo "== the whole network, which a new version keeps"
+want "$(sh install.sh --lan)" "Print Station runs at https://"
+curl -fsSk "https://$(hostname -I | cut -d' ' -f1):9123/api/state"
+case "$(sh install.sh </dev/null)" in *"Only this computer"*) exit 1 ;; esac
+want "$("${program}" service install --lan=false)" "https://localhost:9123"
+if curl -fsSk "https://$(hostname -I | cut -d' ' -f1):9123/api/state"; then exit 1; fi
 
 echo "== a crash"
 systemctl --user kill --signal=KILL print-station

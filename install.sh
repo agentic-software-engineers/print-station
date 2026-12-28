@@ -4,7 +4,7 @@
 #
 # SYNOPSIS
 #        curl -fsSL https://github.com/agentic-software-engineers/print-station/releases/latest/download/install.sh | sh
-#        sh install.sh [--service | --no-service] [--port <port>] [--version <X.Y.Z>]
+#        sh install.sh [--service | --no-service] [--port <port>] [--lan] [--version <X.Y.Z>]
 #
 # DESCRIPTION
 #        Downloads the program of a release for this computer, checks it against the checksums of
@@ -33,18 +33,20 @@ die() {
 main() {
 	service=""
 	port=""
+	lan=""
 	version=""
 	while [ $# -gt 0 ]; do
 		case "$1" in
 		--service) service="yes" ;;
 		--no-service) service="no" ;;
+		--lan) lan="yes" ;;
 		--port | --version)
 			[ $# -ge 2 ] || die "$1 needs a value"
 			if [ "$1" = "--port" ]; then port="$2"; else version="${2#v}"; fi
 			shift
 			;;
 		-h | --help)
-			say "Usage: sh install.sh [--service | --no-service] [--port <port>] [--version <X.Y.Z>]"
+			say "Usage: sh install.sh [--service | --no-service] [--port <port>] [--lan] [--version <X.Y.Z>]"
 			return
 			;;
 		*) die "unknown option $1, see --help" ;;
@@ -54,8 +56,12 @@ main() {
 	case "${port}" in
 	*[!0-9]*) die "a port is a number, as in --port 9000" ;;
 	esac
-	if [ -n "${port}" ] && [ "${service}" = "no" ]; then
-		die "--port is for the service. Without one, use: print-station serve --port ${port}"
+	# What is for the service goes on to the program this way.
+	set --
+	[ -z "${port}" ] || set -- "$@" --port "${port}"
+	[ -z "${lan}" ] || set -- "$@" --lan
+	if [ $# -gt 0 ] && [ "${service}" = "no" ]; then
+		die "--port and --lan are for the service. Without one, use: print-station serve $*"
 	fi
 
 	[ "$(uname -s)" = "Linux" ] || die "Print Station runs on Linux, and this is $(uname -s)"
@@ -109,7 +115,7 @@ main() {
 	esac
 
 	if [ -z "${service}" ]; then
-		if [ -n "${port}" ] || [ -e "${XDG_CONFIG_HOME:-${HOME}/.config}/systemd/user/print-station.service" ]; then
+		if [ $# -gt 0 ] || [ -e "${XDG_CONFIG_HOME:-${HOME}/.config}/systemd/user/print-station.service" ]; then
 			service="yes"
 		elif (exec </dev/tty) 2>/dev/null; then
 			printf 'Run Print Station as a service, which starts by itself with the computer? [Y/n] '
@@ -121,11 +127,7 @@ main() {
 		fi
 	fi
 	if [ "${service}" = "yes" ]; then
-		if [ -n "${port}" ]; then
-			"${program}" service install --port "${port}"
-		else
-			"${program}" service install
-		fi
+		"${program}" service install "$@"
 		return
 	fi
 	say "Start it with: ${command} serve"

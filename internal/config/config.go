@@ -21,6 +21,8 @@ const DefaultPort = 8080
 // Config is every setting of Print Station.
 type Config struct {
 	Port int `json:"port"`
+	// LAN opens the page to the whole network instead of only this computer.
+	LAN bool `json:"lan"`
 	// Cert and Key are the files of a certificate for the page, and empty for the one Print Station makes for itself.
 	Cert string `json:"cert,omitempty"`
 	Key  string `json:"key,omitempty"`

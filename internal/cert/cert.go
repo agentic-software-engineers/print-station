@@ -103,9 +103,12 @@ func selfSigned(hosts []string, lasts time.Duration) (certPEM, keyPEM []byte, er
 		pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), nil
 }
 
-// Hosts are the names and addresses this computer is reached at.
-func Hosts(ctx context.Context) []string {
+// Hosts are the names and addresses the page is reached at, which are more than localhost only in the network.
+func Hosts(ctx context.Context, lan bool) []string {
 	hosts := []string{"localhost", "127.0.0.1", "::1"}
+	if !lan {
+		return hosts
+	}
 	if name, err := os.Hostname(); err == nil && name != "" && name != "localhost" {
 		hosts = append(hosts, name, name+".local")
 	}
