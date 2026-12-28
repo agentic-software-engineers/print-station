@@ -1,7 +1,7 @@
 // The page of Print Station: it asks the interface of the server and shows what it says.
 
 import { loadPicture, noPicture } from "./camera.js";
-import { $, ask, askTwice, attempt, during, onSignedOut, press, say, show, translate, useTexts, wait } from "./core.js";
+import { $, ask, askTwice, attempt, confirmed, during, onSignedOut, say, show, translate, useTexts, wait } from "./core.js";
 import { drawFiles, loadFiles } from "./files.js";
 import { preferPrinter, usePrinters } from "./print.js";
 import { openStorage } from "./storage.js";
@@ -40,7 +40,6 @@ async function speak(code) {
   }
   $("#makers").replaceChildren(...state.makers.map(({ type, name }) => new Option(name, type)));
   drawMakerHint();
-  $("#version").textContent = say("settings.version", { version: state.version });
   drawUpdate();
   draw();
   drawList();
@@ -57,21 +56,14 @@ for (const select of document.querySelectorAll("select.language")) {
 
 // Look
 
-function drawLooks() {
-  const chosen = localStorage.getItem("look") ?? "";
-  for (const button of $("#looks").children) press(button, button.dataset.look === chosen);
-}
-
-for (const button of $("#looks").children) {
-  button.addEventListener("click", () => {
-    const { look } = button.dataset;
-    if (look) localStorage.setItem("look", look);
+for (const input of document.querySelectorAll("#looks input")) {
+  input.checked = input.value === (localStorage.getItem("look") ?? "");
+  input.addEventListener("change", () => {
+    if (input.value) localStorage.setItem("look", input.value);
     else localStorage.removeItem("look");
-    document.documentElement.style.colorScheme = look;
-    drawLooks();
+    document.documentElement.style.colorScheme = input.value;
   });
 }
-drawLooks();
 
 // Printers
 
@@ -232,18 +224,20 @@ function draw() {
   }
 }
 
-// drawList shows the printers in the settings. Removing one takes a second press.
+// drawList shows the printers in the settings, each with a button to remove it.
 function drawList() {
   $("#printer-list").replaceChildren(...printers.map(({ id, name }) => {
-    const row = document.createElement("li");
-    const button = document.createElement("button");
-    button.textContent = say("settings.remove");
-    askTwice(button, say("settings.remove.sure"), () => attempt(settingsError, async () => {
+    const row = $("#listed-printer").content.cloneNode(true).firstElementChild;
+    $("strong", row).textContent = name;
+    const button = $("button", row);
+    button.title = `${say("settings.remove")}: ${name}`;
+    button.setAttribute("aria-label", button.title);
+    button.addEventListener("click", () => attempt(settingsError, async () => {
+      if (!await confirmed(say("settings.remove.sure", { name }), say("settings.remove"))) return;
       await ask("DELETE", `api/printers/${encodeURIComponent(id)}`);
       await loadPrinters();
       drawList();
     }));
-    row.append(name, button);
     return row;
   }));
 }
@@ -372,7 +366,7 @@ async function newToken() {
   });
 }
 
-// loadToken shows whether programs have access. Replacing or deleting a token takes a second press, since the programs
+// loadToken shows whether programs have access. Replacing or deleting a token is asked about first, since the programs
 // with the old one lose their access.
 async function loadToken() {
   const { exists } = await ask("GET", "api/token");
@@ -380,17 +374,18 @@ async function loadToken() {
   $("#token-state").dataset.mark = exists ? "good" : "off";
   const make = $("#new-token");
   make.textContent = say(exists ? "settings.token.replace" : "settings.token.new");
-  if (exists) askTwice(make, say("settings.token.replace.sure"), newToken);
-  else make.onclick = newToken;
-  const remove = $("#remove-token");
-  remove.hidden = !exists;
-  remove.textContent = say("settings.token.remove");
-  askTwice(remove, say("settings.token.remove.sure"), () => attempt(settingsError, async () => {
-    await ask("DELETE", "api/token");
-    hideToken();
-    await loadToken();
-  }));
+  make.onclick = async () => {
+    if (!exists || await confirmed(say("settings.token.replace.sure"), say("settings.token.replace"))) await newToken();
+  };
+  $("#remove-token").hidden = !exists;
 }
+
+$("#remove-token").addEventListener("click", () => attempt(settingsError, async () => {
+  if (!await confirmed(say("settings.token.remove.sure"), say("settings.token.remove"))) return;
+  await ask("DELETE", "api/token");
+  hideToken();
+  await loadToken();
+}));
 
 $("#logout").addEventListener("click", () => attempt(settingsError, async () => {
   await ask("POST", "api/logout");
