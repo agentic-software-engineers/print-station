@@ -152,10 +152,8 @@ func setUp(ctx context.Context, s *service.Service, program, home string, change
 	if err := listener.Close(); err != nil {
 		return 0, err
 	}
-	if next.Port != store.Get().Port || next.Cert != store.Get().Cert || next.Key != store.Get().Key {
-		if err := store.Update(change); err != nil {
-			return 0, err
-		}
+	if err := store.Update(change); err != nil {
+		return 0, err
 	}
 	return port, s.Install(ctx, program, os.Getenv(config.HomeVariable))
 }

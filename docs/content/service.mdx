@@ -27,6 +27,18 @@ print-station service install --cert cert.pem --key key.pem
 
 The service reads both files where they are, each time it starts.
 
+## Inside another page
+
+No other page can show Print Station inside it, unless you name its address. For Shellflix at `https://localhost:8183`:
+
+```sh
+print-station service install --embed https://localhost:8183
+```
+
+Separate several addresses with commas. `--embed ""` takes the permission back. Name only pages you trust, since they could trick you into a click.
+
+Both pages need the same name or IP address, and only the port differs. Otherwise the browser does not send the sign-in along. So if you open Shellflix at `https://localhost:8183`, enter Print Station there as `https://localhost:8080`. Open that address once in a tab of its own first, to accept the certificate.
+
 ## Updates
 
 When it starts, Print Station asks GitHub once whether there is a newer version. If there is, a button appears beside the settings. **Look for updates** in the settings asks again at any time.

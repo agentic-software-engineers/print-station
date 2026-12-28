@@ -52,6 +52,8 @@ The page only speaks HTTPS. When it starts for the first time, Print Station mak
 
 To use a certificate of your own, such as one of `mkcert`, run `print-station service install --cert cert.pem --key key.pem`.
 
+To show Print Station inside another page, such as Shellflix, name its address: `print-station service install --embed https://localhost:8183`. Open both with the same name or IP address, since the browser does not send the sign-in along otherwise.
+
 To run it from the source instead, use `go run ./cmd/print-station serve`.
 
 ## Printers

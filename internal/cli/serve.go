@@ -27,10 +27,11 @@ import (
 	"github.com/agentic-software-engineers/print-station/internal/web"
 )
 
-// place is where the page is and the certificate it shows, as far as the command names them.
+// place is where the page is, the certificate it shows and who may embed it, as far as the command names them.
 type place struct {
 	port      int
 	cert, key string
+	embed     []string
 }
 
 func (p *place) flags(cmd *cobra.Command, port string) {
@@ -38,6 +39,7 @@ func (p *place) flags(cmd *cobra.Command, port string) {
 	cmd.Flags().StringVar(&p.cert, "cert", "", "the file of a certificate of your own, instead of the one Print Station makes")
 	cmd.Flags().StringVar(&p.key, "key", "", "the file of the key to it")
 	cmd.MarkFlagsRequiredTogether("cert", "key")
+	cmd.Flags().StringSliceVar(&p.embed, "embed", nil, `the address of a page that may show this one inside it, such as https://localhost:8183, or "" for none`)
 }
 
 // apply puts what the command names into the settings. The rest stays.
@@ -50,6 +52,16 @@ func (p *place) apply(cmd *cobra.Command, c *config.Config) error {
 			return errors.New("--cert and --key each need a file")
 		}
 		c.Cert, c.Key = p.cert, p.key
+	}
+	if cmd.Flags().Changed("embed") {
+		c.Embed = nil
+		for _, address := range p.embed {
+			page, err := web.Embedder(address)
+			if err != nil {
+				return err
+			}
+			c.Embed = append(c.Embed, page)
+		}
 	}
 	return nil
 }
@@ -111,7 +123,7 @@ func serve(ctx context.Context, out io.Writer, listener net.Listener, home strin
 		return err
 	}
 	server := &http.Server{
-		Handler: page.Handler(), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute,
+		Handler: page.Handler(settings.Embed...), ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute, IdleTimeout: 2 * time.Minute,
 		TLSConfig: &tls.Config{Certificates: []tls.Certificate{pair}, MinVersion: tls.VersionTLS12},
 		ErrorLog:  log.New(quietTLS{}, "", 0),
 	}

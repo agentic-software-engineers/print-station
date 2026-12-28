@@ -9,12 +9,14 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
 	"mime"
 	"net/http"
 	"path"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -119,8 +121,20 @@ const (
 	programs
 )
 
-// Handler answers every request.
-func (s *Server) Handler() http.Handler {
+// embedder is the address of a page without a path. Nothing in it can add to the rules for the browser.
+var embedder = regexp.MustCompile(`^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]{1,5})?$`)
+
+// Embedder checks the address of a page that may show this one inside it, and gives it the way browsers compare it.
+func Embedder(address string) (string, error) {
+	page := strings.TrimSuffix(strings.ToLower(strings.TrimSpace(address)), "/")
+	if !embedder.MatchString(page) {
+		return "", fmt.Errorf("a page that may embed this one has an address such as https://localhost:8183, not %q", address)
+	}
+	return page, nil
+}
+
+// Handler answers every request. The embedders are the pages that may show this one inside them.
+func (s *Server) Handler(embedders ...string) http.Handler {
 	mux := http.NewServeMux()
 	handle := func(pattern string, who access, answer func(http.ResponseWriter, *http.Request) error) {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
@@ -171,7 +185,7 @@ func (s *Server) Handler() http.Handler {
 		panic(err) // The folder is part of the program.
 	}
 	mux.Handle("GET /", tagged(files))
-	return guarded(mux)
+	return guarded(mux, embedders)
 }
 
 // tagged serves the files of the page. They have no date, so a hash over all of them tells the browser whether the
@@ -198,12 +212,17 @@ func tagged(files fs.FS) http.Handler {
 	})
 }
 
-// guarded tells the browser to load nothing from elsewhere and turns down changes that come from other pages.
-func guarded(next http.Handler) http.Handler {
+// guarded tells the browser to load nothing from elsewhere and who may embed the page, and turns down changes that come from other pages.
+func guarded(next http.Handler, embedders []string) http.Handler {
+	ancestors := "'none'"
+	if len(embedders) > 0 {
+		ancestors = strings.Join(embedders, " ")
+	}
+	policy := "default-src 'self'; img-src 'self' blob: data:; frame-ancestors " + ancestors + "; base-uri 'none'; form-action 'self'"
 	next = http.NewCrossOriginProtection().Handler(next)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
-		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+		h.Set("Content-Security-Policy", policy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")
 		next.ServeHTTP(w, r)

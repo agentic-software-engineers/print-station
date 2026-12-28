@@ -416,3 +416,28 @@ func TestTheBrowserKeepsTheFilesOfThePage(t *testing.T) {
 		t.Errorf("GET /missing.js = %d, want 404", missing.Code)
 	}
 }
+
+func TestOnlyNamedPagesEmbedThisOne(t *testing.T) {
+	p := open(t, t.TempDir())
+	for want, embedders := range map[string][]string{
+		"frame-ancestors 'none';":                                   nil,
+		"frame-ancestors https://localhost:8183 https://box.local;": {"https://localhost:8183", "https://box.local"},
+	} {
+		w := httptest.NewRecorder()
+		p.server.Handler(embedders...).ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
+		if got := w.Header().Get("Content-Security-Policy"); !strings.Contains(got, want) {
+			t.Errorf("the policy for %v is %q, want %q in it", embedders, got, want)
+		}
+	}
+}
+
+func TestEmbedder(t *testing.T) {
+	if got, err := Embedder(" https://Localhost:8183/ "); err != nil || got != "https://localhost:8183" {
+		t.Errorf("Embedder = %q and %v, want the address without its end", got, err)
+	}
+	for _, address := range []string{"", "*", "https:", "https://*", "http://localhost:8183", "https://a; script-src *", "https://a https://b", "https://a/path"} {
+		if got, err := Embedder(address); err == nil {
+			t.Errorf("%q is taken as %q, want an error", address, got)
+		}
+	}
+}
