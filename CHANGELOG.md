@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/agentic-software-engineers/print-station/compare/v1.2.1...v2.0.0) (2026-12-28)
+
+
+### ⚠ BREAKING CHANGES
+
+* **web:** serve the page only over https and let named pages embed it ([#29](https://github.com/agentic-software-engineers/print-station/issues/29))
+
+### Features
+
+* **web:** serve the page only over https and let named pages embed it ([#29](https://github.com/agentic-software-engineers/print-station/issues/29)) (@Zomt3c) ([0e1ef86](https://github.com/agentic-software-engineers/print-station/commit/0e1ef860cf24a547e3c9a803faf8bfcd5f275741))
+
 ## [1.2.1](https://github.com/agentic-software-engineers/print-station/compare/v1.2.0...v1.2.1) (2026-12-27)
 
 
