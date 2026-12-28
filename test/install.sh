@@ -65,11 +65,20 @@ want "$(curl -fsSk https://127.0.0.1:9123/api/state)" '"ready":true'
 echo "== the whole network, which a new version keeps"
 want "$(sh install.sh --lan)" "Print Station runs at https://"
 curl -fsSk "https://$(hostname -I | cut -d' ' -f1):9123/api/state"
-case "$(sh install.sh </dev/null)" in *"Only this computer"*) exit 1 ;; esac
+case "$(sh install.sh </dev/null)" in *"Only this computer"*)
+	echo "a new version closes the page to the network" >&2
+	exit 1
+	;;
+esac
 want "$("${program}" service install --lan=false)" "https://localhost:9123"
-if curl -fsSk "https://$(hostname -I | cut -d' ' -f1):9123/api/state"; then exit 1; fi
+if curl -fsSk "https://$(hostname -I | cut -d' ' -f1):9123/api/state"; then
+	echo "the page is still open to the network" >&2
+	exit 1
+fi
 
 echo "== a crash"
+# The starts above came quickly, and systemd refuses a sixth one within ten seconds.
+systemctl --user reset-failed print-station
 systemctl --user kill --signal=KILL print-station
 sleep 8
 want "$("${program}" service status)" ":9123"
