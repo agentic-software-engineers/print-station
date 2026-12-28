@@ -13,18 +13,23 @@
   <header>
     <img src="mark.svg" alt="" width="40" height="40">
     <h1 data-text="title"></h1>
-    <button id="open-update" data-text="update" hidden></button>
-    <button id="open-settings" class="quiet" data-text="settings" hidden></button>
-    <select id="language-top" data-label="settings.language"></select>
+    <nav data-label="menu">
+      <a id="to-files" href="#/files" data-text="menu.files" hidden></a>
+      <div id="to-printers" hidden>
+        <a href="#" data-text="menu.printers"></a>
+        <button aria-expanded="false" aria-controls="printer-menu"><span data-text="menu.printers"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <ul id="printer-menu"></ul>
+      </div>
+      <button id="open-settings" data-text="settings"></button>
+    </nav>
+    <button id="open-update" class="icon" data-label="update" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M8.5 13l3.5 3.5 3.5-3.5"/></svg></button>
   </header>
-
-  <nav id="tabs" data-label="tabs" hidden></nav>
 
   <main>
     <p id="notice" class="error" role="alert" hidden></p>
 
     <form id="setup" class="card welcome" hidden>
-      <img src="mark.svg" alt="" width="96" height="96">
+      <img src="mark.svg" alt="" width="88" height="88">
       <h2 data-text="setup.title"></h2>
       <p data-text="setup.text"></p>
       <label><span data-text="setup.code"></span>
@@ -35,28 +40,32 @@
         <small data-text="setup.password.help"></small></label>
       <p class="error" role="alert" hidden></p>
       <button class="main" data-text="setup.go"></button>
+      <select class="language" data-label="settings.language"></select>
     </form>
 
     <form id="login" class="card welcome" hidden>
-      <img src="mark.svg" alt="" width="96" height="96">
+      <img src="mark.svg" alt="" width="88" height="88">
       <h2 data-text="login.title"></h2>
       <p data-text="login.text"></p>
       <label><span data-text="login.password"></span>
         <input name="password" type="password" required autocomplete="current-password"></label>
       <p class="error" role="alert" hidden></p>
       <button class="main" data-text="login.go"></button>
+      <select class="language" data-label="settings.language"></select>
     </form>
 
     <div id="printers"></div>
 
-    <section id="files" class="card" hidden>
-      <h2 data-text="files.title"></h2>
-      <p id="files-error" class="error" role="alert" hidden></p>
-      <div class="tiles">
-        <div id="file-list"></div>
-        <label id="bring" class="tile"><b aria-hidden="true">+</b><span data-text="files.add"></span>
+    <section id="files" hidden>
+      <div class="top">
+        <h2 data-text="files.title"></h2>
+        <input id="search" type="search" autocomplete="off" data-label="files.search" data-example="files.search" hidden>
+        <label id="bring"><b aria-hidden="true">+</b><span data-text="files.add"></span>
           <input type="file" accept=".3mf" multiple></label>
       </div>
+      <p id="files-error" class="error" role="alert" hidden></p>
+      <div id="file-list"></div>
+      <p id="files-none" class="hint" role="status"></p>
       <small data-text="files.help"></small>
     </section>
 
@@ -83,26 +92,30 @@
 
   <template id="printer">
     <article class="card printer">
-      <p class="name"><a></a></p>
-      <h2 class="state" role="status"></h2>
-      <p class="problem error" data-text="problem" hidden></p>
+      <div class="head">
+        <p class="name"><a></a></p>
+        <h2 class="state" role="status"></h2>
+        <p class="problem error" data-text="problem" hidden></p>
+      </div>
       <figure>
         <img data-alt="camera" alt="" hidden>
         <figcaption></figcaption>
       </figure>
-      <p class="next" data-text="next" hidden></p>
-      <div class="job" hidden>
-        <div class="line"><span class="percent"></span><span class="finish"></span></div>
-        <progress max="100" value="0"></progress>
-        <p class="title"></p>
+      <div class="about">
+        <p class="next" data-text="next" hidden></p>
+        <div class="job" hidden>
+          <div class="line"><span class="percent"></span><span class="finish"></span></div>
+          <progress max="100" value="0"></progress>
+          <p class="title"></p>
+        </div>
+        <p class="failed error" role="alert" hidden></p>
+        <div class="actions row" hidden></div>
+        <section class="facts">
+          <h3 data-text="details"></h3>
+          <dl></dl>
+        </section>
+        <button class="stored" data-text="stored"></button>
       </div>
-      <p class="failed error" role="alert" hidden></p>
-      <div class="actions row" hidden></div>
-      <section class="facts">
-        <h3 data-text="details"></h3>
-        <dl></dl>
-      </section>
-      <button class="stored" data-text="stored"></button>
     </article>
   </template>
 
@@ -181,7 +194,7 @@
     <p class="error" role="alert" hidden></p>
     <section>
       <h3 data-text="settings.language"></h3>
-      <select id="language" data-label="settings.language"></select>
+      <select class="language" data-label="settings.language"></select>
     </section>
     <section>
       <h3 id="look-label" data-text="settings.look"></h3>

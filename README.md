@@ -27,7 +27,7 @@ curl -fsSL https://github.com/agentic-software-engineers/print-station/releases/
 
 It checks the download, puts the program into `~/.local/bin`, and asks whether Print Station should run as a service. A service runs in the background and starts by itself with the computer, also while nobody is signed in. For that, it asks for the password of `sudo` once. Then open the address it prints, from any device in your home network. The page asks for the setup code that is printed too, a new password, and the IP address and access code of your printer.
 
-When it starts, Print Station asks GitHub once whether there is a newer version. The page then shows a button beside the settings, and a click there installs it. Prints go on during an update.
+When it starts, Print Station asks GitHub once whether there is a newer version. The page then shows an icon beside the settings, which leads to the update. Prints go on during an update.
 
 The options go behind the command, for example `| sh -s -- --service --port 9000`:
 

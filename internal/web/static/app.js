@@ -5,6 +5,7 @@ import { $, ask, askTwice, attempt, during, onSignedOut, press, say, show, trans
 import { drawFiles, loadFiles } from "./files.js";
 import { preferPrinter, usePrinters } from "./print.js";
 import { openStorage } from "./storage.js";
+import { closeMenu, drawMenu } from "./menu.js";
 import { drawUpdate, hideUpdate, loadUpdate } from "./update.js";
 
 const settingsError = $("#settings > .error");
@@ -13,8 +14,11 @@ let state = { languages: [], makers: [] };
 let printers = [];
 // adding says whether the form for another printer is open.
 let adding = false;
-// current is the printer whose page is open, and empty in the overview.
+// current is the printer whose page is open, and empty in the overview and beside the files.
 let current = "";
+// FILES is the address of the page with the files. No ID of a printer has a slash.
+const FILES = "/files";
+let atFiles = false;
 
 // Languages
 
@@ -31,7 +35,7 @@ async function speak(code) {
   translate(document);
   translate($("#printer").content);
   drawFiles();
-  for (const select of [$("#language"), $("#language-top")]) {
+  for (const select of document.querySelectorAll("select.language")) {
     select.replaceChildren(...state.languages.map(({ code: value, name }) => new Option(name, value, false, value === code)));
   }
   $("#makers").replaceChildren(...state.makers.map(({ type, name }) => new Option(name, type)));
@@ -44,7 +48,7 @@ async function speak(code) {
   if ($("#settings").open) await attempt(settingsError, loadToken);
 }
 
-for (const select of [$("#language"), $("#language-top")]) {
+for (const select of document.querySelectorAll("select.language")) {
   select.addEventListener("change", () => {
     localStorage.setItem("language", select.value);
     speak(select.value);
@@ -137,34 +141,17 @@ function drawPrinter(card, { id, name, status }) {
   $(".actions", card).hidden = !current || !$(".actions", card).children.length;
 }
 
-// drawTabs shows the menu. It is made anew only when something in it changed, so it keeps the focus.
-function drawTabs(visible) {
-  const place = $("#tabs");
-  place.hidden = !visible;
-  const entries = [{ id: "", name: say("tabs.overview") }, ...printers.map(({ id, name, status }) => ({ id, name, mark: markOf(status) }))];
-  const shown = JSON.stringify([current, entries]);
-  if (place.dataset.shown === shown) return;
-  place.dataset.shown = shown;
-  place.replaceChildren(...entries.map(({ id, name, mark }) => {
-    const link = document.createElement("a");
-    link.href = `#${id}`;
-    link.textContent = name;
-    if (mark) link.dataset.mark = mark;
-    if (id === current) link.setAttribute("aria-current", "page");
-    return link;
-  }));
-  if (visible) $("[aria-current]", place).scrollIntoView({ block: "nearest", inline: "nearest" });
-}
-
-// choosePage finds out which printer the address names. Nothing stands for the overview.
+// choosePage finds out whether the address names the files or a printer. Nothing stands for the overview.
 function choosePage() {
-  const named = printers.length === 1 ? printers[0].id : location.hash.slice(1);
+  atFiles = location.hash.slice(1) === FILES;
+  const named = atFiles ? "" : printers.length === 1 ? printers[0].id : location.hash.slice(1);
   const before = current;
   current = printers.some(({ id }) => id === named) ? named : "";
   if (current && current !== before) preferPrinter(current);
 }
 
 addEventListener("hashchange", () => {
+  closeMenu();
   draw();
   scrollTo({ top: 0 });
 });
@@ -219,18 +206,17 @@ function draw() {
   const inside = state.ready && state.signedIn;
   const form = inside && printers.loaded && (printers.length === 0 || adding);
   const pages = inside && printers.length > 0 && !adding;
+  $("header").hidden = !inside;
   $("#setup").hidden = state.ready !== false;
   $("#login").hidden = !state.ready || state.signedIn;
-  $("#open-settings").hidden = !inside;
-  $("#language-top").hidden = inside;
   $("#add").hidden = !form;
-  $("#files").hidden = !pages;
+  $("#files").hidden = !pages || !atFiles;
   $("#add-cancel").hidden = printers.length === 0;
-  document.body.dataset.page = !pages ? "form" : current ? "printer" : "overview";
-  drawTabs(pages && printers.length > 1);
+  document.body.dataset.page = !inside ? "welcome" : !pages ? "form" : atFiles ? "files" : current ? "printer" : "overview";
+  drawMenu(pages, printers.map(({ id, name, status }) => ({ id, name, mark: markOf(status) })), { atFiles, current });
 
   const place = $("#printers");
-  place.hidden = !pages;
+  place.hidden = !pages || atFiles;
   for (const card of [...place.children]) {
     if (!printers.some(({ id }) => id === card.dataset.id)) card.remove();
   }
@@ -292,7 +278,7 @@ async function followPrinters() {
 async function followCameras() {
   const asked = new Set();
   for (;;) {
-    const cards = [...$("#printers").children].filter((card) => !card.hidden && card.dataset.offline !== "true" && !asked.has(card));
+    const cards = $("#printers").hidden ? [] : [...$("#printers").children].filter((card) => !card.hidden && card.dataset.offline !== "true" && !asked.has(card));
     if (watching()) {
       for (const card of cards) {
         asked.add(card);
