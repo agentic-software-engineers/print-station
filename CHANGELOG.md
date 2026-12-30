@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.0](https://github.com/agentic-software-engineers/print-station/compare/v2.2.0...v2.3.0) (2026-12-30)
+
+
+### Features
+
+* **web:** print from the rolls in the AMS ([#36](https://github.com/agentic-software-engineers/print-station/issues/36)) (@Zomt3c) ([fde8c3c](https://github.com/agentic-software-engineers/print-station/commit/fde8c3c706a62612c782948543d634ac273239f7))
+
 ## [2.2.0](https://github.com/agentic-software-engineers/print-station/compare/v2.1.0...v2.2.0) (2026-12-30)
 
 
