@@ -41,7 +41,11 @@ func (r report) merge(message []byte) bool {
 	if json.Unmarshal(message, &said) != nil || said.Print == nil {
 		return false
 	}
+	slots := join(r[slotsKey], said.Print[slotsKey])
 	maps.Copy(r, said.Print)
+	if slots != nil {
+		r[slotsKey] = slots
+	}
 	// Later reports replace what stands around this value, and may leave it out.
 	device := value[struct {
 		Cam map[string]json.RawMessage `json:"cam"`
@@ -63,6 +67,7 @@ func (r report) status(at time.Time) printer.Status {
 	s.Nozzle, s.NozzleTarget = value[float64](r, "nozzle_temper"), value[float64](r, "nozzle_target_temper")
 	s.Bed, s.BedTarget = value[float64](r, "bed_temper"), value[float64](r, "bed_target_temper")
 	s.Errors = r.errors()
+	s.Slots = r.slots()
 	// The printer keeps the values of the last print. They only say something while there is one.
 	if s.State == printer.Idle || s.State == printer.Unknown {
 		return s

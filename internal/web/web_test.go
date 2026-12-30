@@ -233,6 +233,7 @@ func TestAProgramBringsAndTakesAwayFiles(t *testing.T) {
 	p.want("GET", "/api/files", "", 200, file.ID)
 	p.want("GET", at+"/plates/1/gcode", "", 200, "G1 X1")
 	p.want("GET", at+"/plates/1/picture", "", 200, "PNG")
+	p.want("GET", at+"/plates/1/filaments", "", 200, `{"filaments":[]}`)
 	p.want("GET", at+"/plates/2/gcode", "", 404, "file_missing")
 	p.want("GET", at+"/plates/x/picture", "", 404, "file_picture")
 	p.want("DELETE", at, "", 200, "")
@@ -404,7 +405,7 @@ func TestEveryLanguageHasEveryText(t *testing.T) {
 	for _, m := range regexp.MustCompile(`say\("([^"]+)"`).FindAllStringSubmatch(string(script), -1) {
 		used = append(used, m[1])
 	}
-	for _, f := range []string{"web.go", "../fleet/fleet.go", "../fleet/print.go", "../fleet/skip.go", "../printer/printer.go", "../library/library.go", "../update/update.go"} {
+	for _, f := range []string{"web.go", "../fleet/fleet.go", "../fleet/print.go", "../fleet/skip.go", "../fleet/slots.go", "../printer/printer.go", "../library/library.go", "../update/update.go"} {
 		source, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

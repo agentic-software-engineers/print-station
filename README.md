@@ -88,4 +88,5 @@ curl --cacert ~/.config/print-station/cert.pem -H "Authorization: Bearer $TOKEN"
 | `POST /api/files?name=dragon.3mf` | the new file, whose content is the body of the request |
 | `DELETE /api/files/{id}` | nothing, the file is gone |
 | `GET /api/files/{id}/plates/{plate}/picture` | the picture of a plate, as a PNG |
+| `GET /api/files/{id}/plates/{plate}/filaments` | the filaments of a plate, with their material and color |
 | `GET /api/files/{id}/plates/{plate}/gcode` | the paths of a plate, as G-code |

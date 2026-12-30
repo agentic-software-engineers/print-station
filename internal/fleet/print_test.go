@@ -58,9 +58,9 @@ func TestAFileIsSentOnceAndPrintedTwice(t *testing.T) {
 	f, files := station(t, p)
 	id := add(t, files, "Grüne_Vase.gcode.3mf", sliced(t))
 
-	first := f.Print(t.Context(), "mini", id, 1, files)
+	first := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files)
 	p.Set(printer.Finished)
-	second := f.Print(t.Context(), "mini", id, 1, files)
+	second := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files)
 
 	want := "send /gruene-vase.gcode.3mf, start /gruene-vase.gcode.3mf, start /gruene-vase.gcode.3mf"
 	if got := p.Did(); first != nil || second != nil || got != want {
@@ -73,11 +73,11 @@ func TestAnotherFileWithTheSameNameStays(t *testing.T) {
 	f, files := station(t, p)
 	id := add(t, files, "Vase.gcode.3mf", sliced(t))
 
-	if err := f.Print(t.Context(), "mini", id, 1, files); err != nil {
+	if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); err != nil {
 		t.Fatal(err)
 	}
 	p.Set(printer.Idle)
-	if err := f.Print(t.Context(), "mini", id, 1, files); err != nil {
+	if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); err != nil {
 		t.Fatal(err)
 	}
 
@@ -97,7 +97,7 @@ func TestNothingStartsThatShouldNot(t *testing.T) {
 		printer.Offline: printer.ErrUnreachable, printer.Unknown: printer.ErrUnreachable,
 	} {
 		p.Set(state)
-		if err := f.Print(t.Context(), "mini", id, 1, files); !errors.Is(err, want) {
+		if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); !errors.Is(err, want) {
 			t.Errorf("a printer in the state %q gives %v, want %v", state, err, want)
 		}
 	}
@@ -111,12 +111,12 @@ func TestNothingStartsThatShouldNot(t *testing.T) {
 		"another file":    {"mini", "other", 1, library.ErrNoFile},
 		"another plate":   {"mini", id, 2, ErrPlate},
 	} {
-		if err := f.Print(t.Context(), c.printer, c.file, c.plate, files); !errors.Is(err, c.want) {
+		if err := f.Print(t.Context(), c.printer, Order{File: c.file, Plate: c.plate}, files); !errors.Is(err, c.want) {
 			t.Errorf("%s gives %v, want %v", name, err, c.want)
 		}
 	}
 	p.Kind = "N2S"
-	if err := f.Print(t.Context(), "mini", id, 1, files); !errors.Is(err, ErrModel) {
+	if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); !errors.Is(err, ErrModel) {
 		t.Errorf("another model gives %v, want %v", err, ErrModel)
 	}
 	if got := p.Did(); got != "" {
@@ -141,7 +141,7 @@ func TestAFileOfThePrinterComesIntoTheLibraryOnce(t *testing.T) {
 	if err != nil || again.ID != first.ID {
 		t.Errorf("Fetch = %+v and %v the second time, want the same file", again, err)
 	}
-	if err := f.Print(t.Context(), "mini", first.ID, 1, files); err != nil {
+	if err := f.Print(t.Context(), "mini", Order{File: first.ID, Plate: 1}, files); err != nil {
 		t.Fatal(err)
 	}
 	if got, want := p.Did(), "fetch /cache/Little_dragon.gcode.3mf, start /cache/Little_dragon.gcode.3mf"; got != want {
@@ -279,7 +279,7 @@ func TestAnUpdateAndACopyKeepOutOfEachOthersWay(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.Print(t.Context(), "mini", id, 1, files); !errors.Is(err, ErrUpdate) {
+	if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); !errors.Is(err, ErrUpdate) {
 		t.Errorf("a print during an update gives %v, want %v", err, ErrUpdate)
 	}
 	release()
@@ -292,7 +292,7 @@ func TestAnUpdateAndACopyKeepOutOfEachOthersWay(t *testing.T) {
 	f.sending.RUnlock()
 
 	// Once printing, the printer needs nothing from here.
-	if err := f.Print(t.Context(), "mini", id, 1, files); err != nil {
+	if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.Hold(); err != nil {
@@ -343,12 +343,12 @@ func TestTheSamePrinterAtTwoAddressesPrintsOnce(t *testing.T) {
 	id := add(t, files, "Vase.gcode.3mf", sliced(t))
 
 	opened[0].Set(printer.Printing)
-	if err := f.Print(t.Context(), "mini-2", id, 1, files); !errors.Is(err, printer.ErrBusy) {
+	if err := f.Print(t.Context(), "mini-2", Order{File: id, Plate: 1}, files); !errors.Is(err, printer.ErrBusy) {
 		t.Errorf("a print at the other address gives %v, want %v", err, printer.ErrBusy)
 	}
 
 	opened[0].Set(printer.Offline)
-	if err := f.Print(t.Context(), "mini-2", id, 1, files); err != nil {
+	if err := f.Print(t.Context(), "mini-2", Order{File: id, Plate: 1}, files); err != nil {
 		t.Errorf("an old address that is away keeps the new one from printing: %v", err)
 	}
 }
@@ -360,7 +360,7 @@ func TestAFileWithoutLatinLettersIsSentOnce(t *testing.T) {
 
 	for range 2 {
 		p.Set(printer.Idle)
-		if err := f.Print(t.Context(), "mini", id, 1, files); err != nil {
+		if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -43,6 +43,11 @@ func (p *Printer) Start(ctx context.Context, job printer.Job) error {
 	if model := p.Model(); model == "BL-P001" || model == "BL-P002" {
 		card = "file:///mnt/sdcard"
 	}
+	// The same way as Bambu Studio: the place in the list is the filament of the file, and the value the slot.
+	var mapping any = ""
+	if len(job.Slots) > 0 {
+		mapping = job.Slots
+	}
 	err := p.command(ctx, "project_file", map[string]any{
 		"param":        "Metadata/plate_" + strconv.Itoa(job.Plate) + ".gcode",
 		"url":          card + job.Path,
@@ -53,7 +58,7 @@ func (p *Printer) Start(ctx context.Context, job printer.Job) error {
 		"bed_type": "auto", "flow_cali": false, "vibration_cali": true, "layer_inspect": false,
 		// Both spellings are around.
 		"bed_leveling": true, "bed_levelling": true, //nolint:misspell // See above.
-		"timelapse": false, "use_ams": false, "ams_mapping": "",
+		"timelapse": false, "use_ams": len(job.Slots) > 0, "ams_mapping": mapping,
 	})
 	if err != nil {
 		return err

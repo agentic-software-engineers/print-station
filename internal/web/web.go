@@ -184,6 +184,7 @@ func (s *Server) Handler(embedders ...string) http.Handler {
 	handle("POST /api/files", programs, s.addFile)
 	handle("DELETE /api/files/{id}", programs, s.removeFile)
 	handle("GET /api/files/{id}/plates/{plate}/picture", programs, s.filePicture)
+	handle("GET /api/files/{id}/plates/{plate}/filaments", programs, s.fileFilaments)
 	handle("GET /api/files/{id}/plates/{plate}/gcode", programs, s.filePaths)
 	files, err := fs.Sub(static, "static")
 	if err != nil {
@@ -437,11 +438,12 @@ func (s *Server) print(w http.ResponseWriter, r *http.Request) error {
 	var in struct {
 		File  string
 		Plate int
+		Slots map[int]int
 	}
 	if err := read(r, &in); err != nil {
 		return err
 	}
-	return done(w, s.fleet.Print(r.Context(), r.PathValue("id"), in.File, in.Plate, s.files))
+	return done(w, s.fleet.Print(r.Context(), r.PathValue("id"), fleet.Order{File: in.File, Plate: in.Plate, Slots: in.Slots}, s.files))
 }
 
 // send copies a file to a printer for later.
@@ -542,6 +544,14 @@ func (s *Server) filePicture(w http.ResponseWriter, r *http.Request) error {
 	w.Header().Set("Content-Type", "image/png")
 	_, _ = w.Write(picture) //nolint:gosec // The browser takes it as nothing but a picture: nosniff is set.
 	return nil
+}
+
+func (s *Server) fileFilaments(w http.ResponseWriter, r *http.Request) error {
+	filaments, _, err := s.files.Filaments(r.PathValue("id"), plate(r))
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{"filaments": filaments})
 }
 
 func (s *Server) filePaths(w http.ResponseWriter, r *http.Request) error {

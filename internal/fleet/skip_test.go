@@ -18,7 +18,7 @@ func TestSkippedPiecesAddUpAndOneStays(t *testing.T) {
 	if err := f.Skip(t.Context(), "mini", 1); !errors.Is(err, ErrDoing) {
 		t.Errorf("a printer without a print gives %v, want %v", err, ErrDoing)
 	}
-	if err := f.Print(t.Context(), "mini", id, 1, files); err != nil {
+	if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); err != nil {
 		t.Fatal(err)
 	}
 
@@ -40,7 +40,7 @@ func TestThePiecesOfThePrintBeforeAreGone(t *testing.T) {
 	p := printertest.New(map[string]string{})
 	f, files := station(t, p)
 	id := add(t, files, "Row.3mf", string(librarytest.Pieces(t, 1, 2, 3)))
-	if err := f.Print(t.Context(), "mini", id, 1, files); err != nil {
+	if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); err != nil {
 		t.Fatal(err)
 	}
 	p.Set(printer.Finished)
@@ -49,7 +49,7 @@ func TestThePiecesOfThePrintBeforeAreGone(t *testing.T) {
 	}
 	// The next file says nothing about its pieces, and the ones of the last print must not stay.
 	other := add(t, files, "Vase.3mf", sliced(t))
-	if err := f.Print(t.Context(), "mini", other, 1, files); err != nil {
+	if err := f.Print(t.Context(), "mini", Order{File: other, Plate: 1}, files); err != nil {
 		t.Fatal(err)
 	}
 	if v, err := f.Get("mini"); err != nil || v.Skippable {
