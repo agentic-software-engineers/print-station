@@ -11,7 +11,7 @@ curl --cacert ~/.config/print-station/cert.pem -H "Authorization: Bearer $TOKEN"
 
 The page only speaks HTTPS, with a [certificate of its own](./service.mdx#the-certificate). `--cacert` tells `curl` to trust it. On another device, copy `cert.pem` there first, but never `key.pem`.
 
-There is one token at a time, and the page shows it only once. A new one replaces the old one. Only a person on the page starts or resumes a print, since someone has to see that the bed is empty.
+There is one token at a time, and the page shows it only once. A new one replaces the old one. Only a person on the page starts or resumes a print, since someone has to see that the bed is empty. Only a person skips a piece too, since nobody can undo it.
 
 ## Printers
 
@@ -44,7 +44,7 @@ A printer looks like this. Values it has not sent yet are missing.
 }
 ```
 
-The `state` is one of `offline`, `unknown`, `idle`, `preparing`, `printing`, `paused`, `finished` and `failed`. When the printer needs help, `errors` lists the codes of its maker.
+The `state` is one of `offline`, `unknown`, `idle`, `preparing`, `printing`, `paused`, `finished` and `failed`. When the printer needs help, `errors` lists the codes of its maker. `skipped` in the status lists the numbers of the pieces the printer leaves out, and `skippable` beside the status is `true` while a person can skip one.
 
 ## Files on a printer
 

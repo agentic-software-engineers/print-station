@@ -173,6 +173,9 @@ func (s *Server) Handler(embedders ...string) http.Handler {
 	// Only people start or go on with a print, since someone has to look at the bed first.
 	handle("POST /api/printers/{id}/print", people, s.print)
 	handle("POST /api/printers/{id}/resume", people, s.act("resume"))
+	// Nobody can undo this, so programs leave it to people.
+	handle("GET /api/printers/{id}/pieces", people, s.pieces)
+	handle("POST /api/printers/{id}/skip", people, s.skip)
 	handle("POST /api/printers/{id}/pause", programs, s.act("pause"))
 	handle("POST /api/printers/{id}/stop", programs, s.act("stop"))
 	handle("GET /api/files", programs, s.listFiles)
@@ -443,6 +446,22 @@ func (s *Server) act(action string) func(http.ResponseWriter, *http.Request) err
 	return func(w http.ResponseWriter, r *http.Request) error {
 		return done(w, s.fleet.Act(r.Context(), r.PathValue("id"), action))
 	}
+}
+
+func (s *Server) pieces(w http.ResponseWriter, r *http.Request) error {
+	pieces, err := s.fleet.Pieces(r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, pieces)
+}
+
+func (s *Server) skip(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ Piece int }
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	return done(w, s.fleet.Skip(r.Context(), r.PathValue("id"), in.Piece))
 }
 
 func (s *Server) listFiles(w http.ResponseWriter, _ *http.Request) error {

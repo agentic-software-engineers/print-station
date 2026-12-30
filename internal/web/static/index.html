@@ -175,6 +175,25 @@
     <ul></ul>
   </dialog>
 
+  <dialog id="skip" aria-labelledby="skip-title">
+    <div class="line">
+      <h2 id="skip-title" data-text="skip"></h2>
+      <button id="close-skip" class="quiet" data-text="close"></button>
+    </div>
+    <p data-text="skip.text"></p>
+    <div id="plate" hidden>
+      <canvas></canvas>
+      <div id="marks" role="group" aria-labelledby="skip-title"></div>
+    </div>
+    <ul id="skip-legend">
+      <li><i class="usual"></i><span data-text="skip.usual"></span></li>
+      <li><i class="chosen"></i><span data-text="skip.chosen"></span></li>
+      <li><i class="skipped"></i><span data-text="skip.skipped"></span></li>
+    </ul>
+    <p class="error" role="alert" hidden></p>
+    <button id="skip-go" class="danger"></button>
+  </dialog>
+
   <dialog id="sure" aria-labelledby="sure-title">
     <h2 id="sure-title" data-text="print.sure"></h2>
     <figure>

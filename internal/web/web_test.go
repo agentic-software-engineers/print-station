@@ -275,6 +275,32 @@ func TestOnlyAPersonStartsAPrint(t *testing.T) {
 	}
 }
 
+func TestOnlyAPersonSkipsAPiece(t *testing.T) {
+	p := open(t, t.TempDir())
+	p.setUp()
+	p.want("POST", "/api/printers", `{"type":"bambu","name":"Mini","host":"192.0.2.1","accessCode":"12345678"}`, 201, "")
+	token, hash := newToken()
+	if err := p.server.store.Update(func(c *config.Config) error { c.Token = hash; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	var file library.File
+	if err := json.Unmarshal([]byte(p.want("POST", "/api/files?name=a.3mf", string(librarytest.Pieces(t, 7, 300)), 201, "")), &file); err != nil {
+		t.Fatal(err)
+	}
+	program := &page{t: t, server: p.server, handler: p.handler, cookies: map[string]string{}, token: token}
+
+	p.want("GET", "/api/printers/mini/pieces", "", 400, "printer_action")
+	p.want("POST", "/api/printers/mini/print", `{"file":"`+file.ID+`","plate":1}`, 200, "")
+	p.want("GET", "/api/printers", "", 200, `"skippable":true`)
+	p.want("GET", "/api/printers/mini/pieces", "", 200, `"pieces":[7,300],"width":4,"height":1,"runs":[7,1,0,1,300,1,0,1],"skipped":[]`)
+	program.want("GET", "/api/printers/mini/pieces", "", 401, "sign_in")
+	program.want("POST", "/api/printers/mini/skip", `{"piece":7}`, 401, "sign_in")
+	p.want("POST", "/api/printers/mini/skip", `{"piece":8}`, 404, "piece_missing")
+	p.want("POST", "/api/printers/mini/skip", `{"piece":7}`, 200, "")
+	p.want("GET", "/api/printers/mini/pieces", "", 200, `"skipped":[7]`)
+	p.want("POST", "/api/printers/mini/skip", `{"piece":300}`, 400, "piece_last")
+}
+
 func TestTheSettingsHoldNoPasswordAndNoToken(t *testing.T) {
 	home := t.TempDir()
 	p := open(t, home)
@@ -375,7 +401,7 @@ func TestEveryLanguageHasEveryText(t *testing.T) {
 	for _, m := range regexp.MustCompile(`say\("([^"]+)"`).FindAllStringSubmatch(string(script), -1) {
 		used = append(used, m[1])
 	}
-	for _, f := range []string{"web.go", "../fleet/fleet.go", "../fleet/print.go", "../printer/printer.go", "../library/library.go", "../update/update.go"} {
+	for _, f := range []string{"web.go", "../fleet/fleet.go", "../fleet/print.go", "../fleet/skip.go", "../printer/printer.go", "../library/library.go", "../update/update.go"} {
 		source, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

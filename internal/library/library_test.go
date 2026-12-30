@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	png   = "\x89PNG\r\n\x1a\n"
-	about = `<config><plate><metadata key="index" value="2"/><metadata key="prediction" value="3660"/><metadata key="weight" value="12.5"/><metadata key="printer_model_id" value="N1"/></plate></config>`
+	pngHead = "\x89PNG\r\n\x1a\n"
+	about   = `<config><plate><metadata key="index" value="2"/><metadata key="prediction" value="3660"/><metadata key="weight" value="12.5"/><metadata key="printer_model_id" value="N1"/></plate></config>`
 )
 
 func add(t *testing.T, l *Library, name string, entries map[string]string) (File, error) {
@@ -24,7 +24,7 @@ func add(t *testing.T, l *Library, name string, entries map[string]string) (File
 func TestAFileIsKeptWithWhatItSaysAboutItself(t *testing.T) {
 	l := Open(t.TempDir() + "/files")
 	f, err := add(t, l, "Little_dragon.gcode.3mf", map[string]string{
-		"Metadata/plate_2.gcode": "G1 X2", "Metadata/plate_1.gcode": "G1 X1", "Metadata/plate_1.png": png,
+		"Metadata/plate_2.gcode": "G1 X2", "Metadata/plate_1.gcode": "G1 X1", "Metadata/plate_1.png": pngHead,
 		"Metadata/slice_info.config": about,
 	})
 	if err != nil {
@@ -39,7 +39,7 @@ func TestAFileIsKeptWithWhatItSaysAboutItself(t *testing.T) {
 	if got, want := files[0].Plates[1], (Plate{Number: 2, Seconds: 3660, Grams: 12.5, Model: "N1"}); got != want {
 		t.Errorf("the second plate is %+v, want %+v", got, want)
 	}
-	if picture, err := l.Picture(f.ID, 1); err != nil || string(picture) != png {
+	if picture, err := l.Picture(f.ID, 1); err != nil || string(picture) != pngHead {
 		t.Errorf("Picture = %q and %v, want the picture", picture, err)
 	}
 	if _, err := l.Picture(f.ID, 2); !errors.Is(err, ErrNoPicture) {

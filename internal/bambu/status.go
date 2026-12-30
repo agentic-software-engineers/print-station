@@ -55,6 +55,9 @@ func (r report) status(at time.Time) printer.Status {
 	}
 	s.Progress = value[int](r, "mc_percent")
 	s.Layer, s.Layers = value[int](r, "layer_num"), value[int](r, "total_layer_num")
+	if skipped := value[[]int](r, "s_obj"); skipped != nil {
+		s.Skipped = *skipped
+	}
 	if left := value[int](r, "mc_remaining_time"); left != nil && *left > 0 && s.State == printer.Printing {
 		finish := at.Add(time.Duration(*left) * time.Minute)
 		s.FinishAt = &finish

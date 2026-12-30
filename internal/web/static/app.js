@@ -4,6 +4,7 @@ import { loadPicture, noPicture } from "./camera.js";
 import { $, ask, askTwice, attempt, confirmed, during, onSignedOut, say, show, translate, useTexts, wait } from "./core.js";
 import { drawFiles, loadFiles } from "./files.js";
 import { preferPrinter, usePrinters } from "./print.js";
+import { openSkip } from "./skip.js";
 import { openStorage } from "./storage.js";
 import { closeMenu, drawMenu } from "./menu.js";
 import { drawUpdate, hideUpdate, loadUpdate } from "./update.js";
@@ -100,7 +101,7 @@ function markOf(status) {
   return { idle: "good", finished: "good", preparing: "busy", printing: "busy", paused: "wait", failed: "wait" }[status.state] ?? "off";
 }
 
-function drawPrinter(card, { id, name, status }) {
+function drawPrinter(card, { id, name, status, skippable }) {
   const link = $(".name a", card);
   link.textContent = name;
   // In the overview the whole card leads to the page of the printer.
@@ -129,7 +130,7 @@ function drawPrinter(card, { id, name, status }) {
   $("figure", card).hidden = offline && Boolean(current);
   if (offline) noPicture($("figure", card), say("camera.none"));
   $(".stored", card).hidden = offline || !current;
-  drawActions(card, id, status.state);
+  drawActions(card, id, status.state, skippable);
   $(".actions", card).hidden = !current || !$(".actions", card).children.length;
 }
 
@@ -148,11 +149,11 @@ addEventListener("hashchange", () => {
   scrollTo({ top: 0 });
 });
 
-// drawActions shows what can be done with the print. The buttons are made anew only when the state or the language
+// drawActions shows what can be done with the print. The buttons are made anew only when the choice or the language
 // changed, so a question on one of them stays.
-function drawActions(card, id, state) {
+function drawActions(card, id, state, skippable) {
   const place = $(".actions", card);
-  const shown = `${state} ${document.documentElement.lang}`;
+  const shown = `${state} ${Boolean(skippable)} ${document.documentElement.lang}`;
   if (place.dataset.shown === shown) return;
   place.dataset.shown = shown;
   const act = (action, pressed) => async () => {
@@ -184,6 +185,11 @@ function drawActions(card, id, state) {
     resume.className = "main";
     resume.onclick = act("resume", resume);
     buttons.push(resume);
+  }
+  if (skippable) {
+    const skip = make(say("skip"));
+    skip.onclick = () => openSkip(id);
+    buttons.push(skip);
   }
   if (["preparing", "printing", "paused"].includes(state)) {
     const stop = make(say("print.stop"));

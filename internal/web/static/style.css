@@ -210,7 +210,19 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #print { width: 100%; }
 #print-not { text-align: center; }
 
-:is(#sure, #storage)[open] { display: grid; gap: 16px; }
+:is(#sure, #storage, #skip)[open] { display: grid; gap: 16px; }
+
+#plate { position: relative; justify-self: center; width: min(100%, 60dvh); border: 1px solid var(--line); border-bottom: 4px solid var(--soft); border-radius: 12px; overflow: hidden; background: var(--page); }
+#plate canvas { display: block; width: 100%; cursor: pointer; }
+#marks button { position: absolute; transform: translate(-50%, -50%); min-width: 26px; min-height: 26px; padding: 0 6px; border-radius: 13px; background: var(--card); font-size: 14px; font-weight: 700; line-height: 1; }
+#marks [aria-pressed="true"] { background: var(--error); border-color: var(--error); color: var(--page); }
+#marks :disabled { text-decoration: line-through; }
+#skip .usual { color: var(--busy); }
+#skip .chosen { color: var(--error); }
+#skip .skipped { color: var(--line); }
+#skip-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+#skip-legend li { padding: 0; gap: 8px; }
+#skip-legend i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--soft); background: currentColor; }
 
 .actions button { flex: 1; }
 .facts h3 { color: var(--soft); }

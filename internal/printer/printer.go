@@ -55,6 +55,8 @@ type Status struct {
 	NozzleTarget *float64   `json:"nozzleTarget,omitempty"`
 	Bed          *float64   `json:"bed,omitempty"`
 	BedTarget    *float64   `json:"bedTarget,omitempty"`
+	// Skipped are the numbers of the pieces the printer leaves out of this print.
+	Skipped []int `json:"skipped,omitempty"`
 	// Errors are the codes of the maker for what is wrong right now.
 	Errors []string `json:"errors,omitempty"`
 }
@@ -91,6 +93,11 @@ type Printer interface {
 	Delete(ctx context.Context, path string) error
 	// Start prints a file on the storage of the printer.
 	Start(ctx context.Context, job Job) error
+	// Mine says whether the print that runs is the last one Start began, and not one from elsewhere.
+	Mine() bool
+	// Skip leaves pieces out of the rest of the print, for good. It takes the numbers of all of them, also of those that
+	// are left out already.
+	Skip(ctx context.Context, pieces []int) error
 	// Pause holds the print.
 	Pause(ctx context.Context) error
 	// Resume goes on with a paused print.
