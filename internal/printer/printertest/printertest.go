@@ -3,6 +3,7 @@ package printertest
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"strings"
 	"sync"
@@ -14,11 +15,14 @@ import (
 type Printer struct {
 	// Kind is the model it is.
 	Kind string
+	// Foreign says that its print was started elsewhere.
+	Foreign bool
 
 	mu    sync.Mutex
 	state printer.State
 	files map[string]string
 	did   []string
+	skip  []int
 	ended bool
 }
 
@@ -48,11 +52,11 @@ func (p *Printer) do(what string, state printer.State) error {
 	return nil
 }
 
-// Status has only a state.
+// Status has only a state and the skipped pieces.
 func (p *Printer) Status() printer.Status {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return printer.Status{State: p.state}
+	return printer.Status{State: p.state, Skipped: p.skip}
 }
 
 // Picture has only the beginning of one.
@@ -110,6 +114,17 @@ func (p *Printer) Delete(ctx context.Context, path string) error {
 // Start prints.
 func (p *Printer) Start(_ context.Context, job printer.Job) error {
 	return p.do("start "+job.Path, printer.Printing)
+}
+
+// Mine is not Foreign.
+func (p *Printer) Mine() bool { return !p.Foreign }
+
+// Skip leaves out pieces.
+func (p *Printer) Skip(_ context.Context, pieces []int) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.did, p.skip = append(p.did, fmt.Sprint("skip ", pieces)), pieces
+	return nil
 }
 
 // Pause holds the print.

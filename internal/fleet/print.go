@@ -184,6 +184,7 @@ func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *
 	if err := f.free(p); err != nil {
 		return err
 	}
+	p.pieces.begin(file, plate, files)
 	return p.Start(ctx, printer.Job{Path: at, Name: file.Name, Plate: plate})
 }
 

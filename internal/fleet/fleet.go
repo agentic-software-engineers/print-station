@@ -69,6 +69,8 @@ type View struct {
 	ID     string         `json:"id"`
 	Name   string         `json:"name"`
 	Status printer.Status `json:"status"`
+	// Skippable says whether a single piece of the print can be left out.
+	Skippable bool `json:"skippable,omitempty"`
 }
 
 // connection is an open connection to a printer. All entries that reach it the same way share it.
@@ -77,6 +79,7 @@ type connection struct {
 	// starting is held while a print is started or a file is deleted. Connections to the same printer at different
 	// addresses share it.
 	starting *sync.Mutex
+	pieces   pieces
 }
 
 // Fleet is every printer with its connection.
@@ -168,7 +171,7 @@ func (f *Fleet) List() []View {
 	views := []View{}
 	for _, p := range f.store.Get().Printers {
 		if open, ok := f.open[p.ID]; ok {
-			views = append(views, View{ID: p.ID, Name: p.Name, Status: open.Status()})
+			views = append(views, View{ID: p.ID, Name: p.Name, Status: open.Status(), Skippable: open.skippable()})
 		}
 	}
 	return views

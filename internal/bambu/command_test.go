@@ -177,3 +177,49 @@ func TestAPrintThatNeverShowsIsForgotten(t *testing.T) {
 		}
 	})
 }
+
+func TestSkippingNamesAllPieces(t *testing.T) {
+	fake := bambutest.Start(t, bambutest.Serial)
+	p := connected(t, fake, "RUNNING")
+
+	err := p.Skip(t.Context(), []int{7, 300})
+
+	if sent := fake.Requests()[1]; err != nil || !strings.Contains(sent, `"command":"skip_objects"`) || !strings.Contains(sent, `"obj_list":[7,300]`) {
+		t.Errorf("the printer got %s and the error is %v, want both pieces", sent, err)
+	}
+	p.hear([]byte(`{"print":{"s_obj":[7,300]}}`))
+	if got := p.Status().Skipped; !slices.Equal(got, []int{7, 300}) {
+		t.Errorf("the status names %v, want the skipped pieces", got)
+	}
+}
+
+func TestAPrintIsMineUntilItEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		begun := func() *Printer { return &Printer{report: report{}, started: time.Now(), job: "Vase"} }
+		say := func(p *Printer, state, job string) {
+			p.hear([]byte(`{"print":{"gcode_state":"` + state + `","subtask_name":"` + job + `"}}`))
+		}
+		want := func(p *Printer, what string, mine bool) {
+			if p.Mine() != mine {
+				t.Errorf("%s: Mine is %v, want %v", what, !mine, mine)
+			}
+		}
+		p := begun()
+		say(p, "FINISH", "Vase")
+		want(p, "the end of the print before", false)
+		say(p, "PREPARE", "Vase")
+		say(p, "PAUSE", "Vase")
+		want(p, "the paused print", true)
+		say(p, "RUNNING", "Dragon")
+		want(p, "a print with another name", false)
+		say(p, "RUNNING", "Vase")
+		say(p, "FINISH", "Vase")
+		say(p, "RUNNING", "Vase")
+		want(p, "the same print again from elsewhere", false)
+
+		p = begun()
+		time.Sleep(startTimeout + time.Second)
+		say(p, "RUNNING", "Vase")
+		want(p, "a print that shows up too late", false)
+	})
+}

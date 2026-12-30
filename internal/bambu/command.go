@@ -60,8 +60,15 @@ func (p *Printer) Start(ctx context.Context, job printer.Job) error {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.started = time.Now()
+	p.started, p.job, p.ran = time.Now(), job.Name, false
+	// The pieces of the last print say nothing about this one.
+	delete(p.report, "s_obj")
 	return nil
+}
+
+// Skip leaves pieces out of the rest of the print.
+func (p *Printer) Skip(ctx context.Context, pieces []int) error {
+	return p.command(ctx, "skip_objects", map[string]any{"obj_list": pieces})
 }
 
 // Pause holds the print.
@@ -100,7 +107,10 @@ func (p *Printer) command(ctx context.Context, name string, values map[string]an
 		delete(p.waiting, sequence)
 	}()
 
-	body := map[string]any{"param": ""}
+	body := map[string]any{}
+	if values == nil {
+		body["param"] = ""
+	}
 	maps.Copy(body, values)
 	body["command"], body["sequence_id"] = name, sequence
 	message, err := json.Marshal(map[string]any{"print": body})

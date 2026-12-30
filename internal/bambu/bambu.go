@@ -154,6 +154,9 @@ type Printer struct {
 	at     time.Time
 	// started is when the last print was started from here.
 	started time.Time
+	// job is the name of that print until it ends, and ran says whether a report has shown it.
+	job string
+	ran bool
 	// sequence is the number of the last command, and waiting has who waits for an answer. It starts at the time, since
 	// the answers to other programs arrive here too.
 	sequence int
@@ -199,9 +202,28 @@ func (p *Printer) hear(message []byte) {
 		return
 	}
 	p.at = time.Now()
-	if state := p.report.status(p.at).State; state != printer.Unknown && !state.Free() {
-		p.started = time.Time{}
+	switch state := p.report.status(p.at).State; {
+	case state == printer.Unknown:
+	case state.Free():
+		if p.ran {
+			p.job = ""
+		}
+	default:
+		// A print that shows up this late is another one.
+		if !p.ran && time.Since(p.started) > startTimeout {
+			p.job = ""
+		}
+		p.ran, p.started = true, time.Time{}
 	}
+}
+
+// Mine says whether the print that runs was started from here. The name tells a print from elsewhere that began while
+// the connection was away.
+func (p *Printer) Mine() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	s := p.report.status(p.at)
+	return p.job != "" && s.Job == p.job && !s.State.Free()
 }
 
 // Status is the last known status, without asking the printer.
