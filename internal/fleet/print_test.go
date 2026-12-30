@@ -53,7 +53,7 @@ func add(t *testing.T, files *library.Library, name, content string) string {
 	return file.ID
 }
 
-func TestAFileIsSentOnceAndPrintedTwice(t *testing.T) {
+func TestEveryPrintSendsItsFile(t *testing.T) {
 	p := printertest.New(map[string]string{})
 	f, files := station(t, p)
 	id := add(t, files, "Grüne_Vase.gcode.3mf", sliced(t))
@@ -62,28 +62,37 @@ func TestAFileIsSentOnceAndPrintedTwice(t *testing.T) {
 	p.Set(printer.Finished)
 	second := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files)
 
-	want := "send /gruene-vase.gcode.3mf, start /gruene-vase.gcode.3mf, start /gruene-vase.gcode.3mf"
+	want := "send /gruene-vase.gcode.3mf, start /gruene-vase.gcode.3mf, send /gruene-vase.gcode.3mf, start /gruene-vase.gcode.3mf"
 	if got := p.Did(); first != nil || second != nil || got != want {
 		t.Errorf("the printer did %q with the errors %v and %v, want %q", got, first, second, want)
 	}
 }
 
-func TestAnotherFileWithTheSameNameStays(t *testing.T) {
-	p := printertest.New(map[string]string{"/Vase.gcode.3mf": "another vase"})
-	f, files := station(t, p)
-	id := add(t, files, "Vase.gcode.3mf", sliced(t))
+func TestAFileWithTheSameNameIsReplaced(t *testing.T) {
+	content := sliced(t)
+	// The old one has the same size, so only its content tells it from the new one.
+	old := strings.Repeat("x", len(content))
+	for _, at := range []string{"/gruene-vase.gcode.3mf", "/Grüne_Vase.3mf"} {
+		p := printertest.New(map[string]string{at: old, "/cache/gruene-vase.gcode.3mf": old, "/other.3mf": old})
+		f, files := station(t, p)
+		id := add(t, files, "Grüne Vase.gcode.3mf", content)
 
-	if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); err != nil {
-		t.Fatal(err)
-	}
-	p.Set(printer.Idle)
-	if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); err != nil {
-		t.Fatal(err)
-	}
+		if err := f.Print(t.Context(), "mini", Order{File: id, Plate: 1}, files); err != nil {
+			t.Fatal(err)
+		}
 
-	at := "/vase-" + id + ".gcode.3mf"
-	if got, want := p.Did(), "send "+at+", start "+at+", start "+at; got != want {
-		t.Errorf("the printer did %q, want %q", got, want)
+		if got, want := p.Did(), "send "+at+", start "+at; got != want {
+			t.Errorf("the printer did %q, want %q", got, want)
+		}
+		for name, want := range map[string]string{at: content, "/other.3mf": old} {
+			var got strings.Builder
+			if err := p.Fetch(t.Context(), name, &got); err != nil || got.String() != want {
+				t.Errorf("%s holds something else than it should (%v)", name, err)
+			}
+		}
+		if stored, err := p.Stored(t.Context()); err != nil || len(stored) != 3 {
+			t.Errorf("the printer holds %d files (%v), want 3", len(stored), err)
+		}
 	}
 }
 
@@ -144,7 +153,7 @@ func TestAFileOfThePrinterComesIntoTheLibraryOnce(t *testing.T) {
 	if err := f.Print(t.Context(), "mini", Order{File: first.ID, Plate: 1}, files); err != nil {
 		t.Fatal(err)
 	}
-	if got, want := p.Did(), "fetch /cache/Little_dragon.gcode.3mf, start /cache/Little_dragon.gcode.3mf"; got != want {
+	if got, want := p.Did(), "fetch /cache/Little_dragon.gcode.3mf, send /little-dragon.gcode.3mf, start /little-dragon.gcode.3mf"; got != want {
 		t.Errorf("the printer did %q, want %q", got, want)
 	}
 	if _, err := f.Fetch(t.Context(), "mini", "/a.3mf", files); !errors.Is(err, library.ErrNotSliced) {
@@ -353,7 +362,7 @@ func TestTheSamePrinterAtTwoAddressesPrintsOnce(t *testing.T) {
 	}
 }
 
-func TestAFileWithoutLatinLettersIsSentOnce(t *testing.T) {
+func TestAFileWithoutLatinLettersKeepsOneName(t *testing.T) {
 	p := printertest.New(map[string]string{})
 	f, files := station(t, p)
 	id := add(t, files, "Кубик.gcode.3mf", sliced(t))
@@ -366,7 +375,7 @@ func TestAFileWithoutLatinLettersIsSentOnce(t *testing.T) {
 	}
 
 	at := "/" + id + ".gcode.3mf"
-	if got, want := p.Did(), "send "+at+", start "+at+", start "+at; got != want {
+	if got, want := p.Did(), "send "+at+", start "+at+", send "+at+", start "+at; got != want {
 		t.Errorf("the printer did %q, want %q", got, want)
 	}
 }

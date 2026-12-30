@@ -132,7 +132,7 @@ func TestSendingPrintsNothing(t *testing.T) {
 
 	first, second := f.Send(t.Context(), "mini", id, files), f.Send(t.Context(), "mini", id, files)
 
-	if got, want := p.Did(), "send /vase.gcode.3mf"; first != nil || second != nil || got != want {
+	if got, want := p.Did(), "send /vase.gcode.3mf, send /vase.gcode.3mf"; first != nil || second != nil || got != want {
 		t.Errorf("the printer did %q with the errors %v and %v, want %q", got, first, second, want)
 	}
 	p.Set(printer.Printing)

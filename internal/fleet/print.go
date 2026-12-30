@@ -196,7 +196,7 @@ func (f *Fleet) Print(ctx context.Context, id string, order Order, files *librar
 	return p.Start(ctx, printer.Job{Path: at, Name: file.Name, Plate: order.Plate, Slots: slots})
 }
 
-// Send copies a file to a printer without printing it. A file that is there already is not copied again.
+// Send copies a file to a printer without printing it. It replaces a file with the same name.
 func (f *Fleet) Send(ctx context.Context, id, fileID string, files *library.Library) error {
 	p, err := f.get(id)
 	if err != nil {
@@ -290,28 +290,28 @@ func (f *Fleet) free(p *connection) error {
 	return nil
 }
 
-// bring gives the path of a file on the storage of a printer, and copies it there when it is missing.
+// bring copies a file to the storage of a printer and gives its path there. It takes the place of one with the same name,
+// so what prints is surely this file.
 func bring(ctx context.Context, p printer.Printer, file library.File, files *library.Library) (string, error) {
 	stored, err := p.Stored(ctx)
 	if err != nil {
 		return "", err
 	}
-	for _, s := range stored {
-		if same(file, s) {
-			return s.Path, nil
-		}
+	name := storedName(file) + ending
+	// One that came from elsewhere may spell its name in another way. New files go to the first folder only.
+	i := slices.IndexFunc(stored, func(s printer.Stored) bool {
+		folder, held := path.Split(s.Path)
+		return folder == "/" && (strings.EqualFold(held, name) || library.Title(held) == file.Name)
+	})
+	if i >= 0 {
+		name = path.Base(stored[i].Path)
 	}
 	content, err := files.Content(file.ID)
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = content.Close() }()
-	name := storedName(file)
-	// Another file with this name stays.
-	if slices.ContainsFunc(stored, func(s printer.Stored) bool { return strings.EqualFold(path.Base(s.Path), name+ending) }) {
-		name += "-" + file.ID
-	}
-	return p.Send(ctx, name+ending, content)
+	return p.Send(ctx, name, content)
 }
 
 // storedName is the name a file gets on a printer, without its ending.
