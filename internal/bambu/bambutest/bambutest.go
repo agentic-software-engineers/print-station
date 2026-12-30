@@ -37,6 +37,8 @@ type Printer struct {
 	Report string
 	// Answer is what it says to a command. Nothing keeps it silent, and SEQUENCE stands for the number of the command.
 	Answer string
+	// Free is the space it says its card has left. Without one it does not know the question.
+	Free string
 	// Image is the picture of its camera.
 	Image []byte
 

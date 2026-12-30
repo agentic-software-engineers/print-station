@@ -17,12 +17,15 @@ type Printer struct {
 	Kind string
 	// Foreign says that its print was started elsewhere.
 	Foreign bool
+	// File and Job are what it says about its print.
+	File, Job string
 
 	mu    sync.Mutex
 	state printer.State
 	files map[string]string
 	did   []string
 	skip  []int
+	round int
 	ended bool
 }
 
@@ -36,6 +39,14 @@ func (p *Printer) Set(state printer.State) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.state = state
+}
+
+// Next begins another print, as someone at the printer does.
+func (p *Printer) Next() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.state, p.skip = printer.Printing, nil
+	p.round++
 }
 
 // Did is what the printer was told, in order.
@@ -56,7 +67,7 @@ func (p *Printer) do(what string, state printer.State) error {
 func (p *Printer) Status() printer.Status {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return printer.Status{State: p.state, Skipped: p.skip}
+	return printer.Status{State: p.state, Skipped: p.skip, File: p.File, Job: p.Job, Round: p.round}
 }
 
 // Picture has only the beginning of one.
@@ -75,6 +86,9 @@ func (p *Printer) Stored(context.Context) ([]printer.Stored, error) {
 	}
 	return stored, nil
 }
+
+// Free is always the same.
+func (p *Printer) Free(context.Context) (int64, bool) { return 5_000_000, true }
 
 // Fetch copies a file from the storage.
 func (p *Printer) Fetch(ctx context.Context, path string, to io.Writer) error {

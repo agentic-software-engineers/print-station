@@ -45,8 +45,13 @@ var (
 
 // Status is what a printer says about itself. A value the printer has not sent yet is nil.
 type Status struct {
-	State        State      `json:"state"`
-	Job          string     `json:"job,omitempty"`
+	State State  `json:"state"`
+	Job   string `json:"job,omitempty"`
+	// File is the name of the file that prints, and Plate its plate, as far as the printer tells.
+	File  string `json:"file,omitempty"`
+	Plate int    `json:"plate,omitempty"`
+	// Round is another number for every print since the connection began.
+	Round        int        `json:"-"`
 	Progress     *int       `json:"progress,omitempty"`
 	FinishAt     *time.Time `json:"finishAt,omitempty"`
 	Layer        *int       `json:"layer,omitempty"`
@@ -85,6 +90,8 @@ type Printer interface {
 	Model() string
 	// Stored lists the files to print on the storage of the printer.
 	Stored(ctx context.Context) ([]Stored, error)
+	// Free is how many bytes the storage has left. Not every printer tells.
+	Free(ctx context.Context) (size int64, ok bool)
 	// Fetch copies a file from the storage of the printer.
 	Fetch(ctx context.Context, path string, to io.Writer) error
 	// Send copies a file to the storage of the printer and gives its path there.

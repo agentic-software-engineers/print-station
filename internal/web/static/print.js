@@ -9,6 +9,8 @@ let job = null;
 let wanted = "";
 // sending says whether a file is on its way to a printer.
 let sending = false;
+// copying says whether a file is on its way that is not printed yet.
+let copying = false;
 // round counts the questions, so a late picture does not show the bed of another printer.
 let round = 0;
 
@@ -38,6 +40,7 @@ export function preferPrinter(id) {
 
 // offerPrint sets the plate that the button prints.
 export function offerPrint(file, plate) {
+  if (job?.file.id !== file.id) $("#sent").hidden = true;
   job = { file, plate };
   drawPrint();
 }
@@ -45,12 +48,34 @@ export function offerPrint(file, plate) {
 function drawPrint() {
   const state = chosen()?.status.state;
   const free = ["idle", "finished", "failed"].includes(state);
-  $("#print").disabled = !free;
+  $("#print").disabled = !free || copying;
+  $("#send").disabled = !free || copying;
   $("#print-not").hidden = free;
   $("#print-not").textContent = say(["offline", "unknown", undefined].includes(state) ? "print.off" : "print.busy");
 }
 
-$("#print-on select").addEventListener("change", drawPrint);
+$("#print-on select").addEventListener("change", () => {
+  $("#sent").hidden = true;
+  drawPrint();
+});
+
+// The file goes to the printer and waits there. Nothing moves, so nobody has to look at the bed.
+$("#send").addEventListener("click", async () => {
+  const printer = chosen();
+  const { file } = job;
+  copying = true;
+  $("#sent").hidden = true;
+  drawPrint();
+  await attempt($("#look .error"), () => during($("#send"), say("print.wait"), async () => {
+    await ask("POST", `api/printers/${encodeURIComponent(printer.id)}/send`, { file: file.id });
+    // Someone may look at another file by now.
+    if (job.file.id !== file.id || chosen()?.id !== printer.id) return;
+    $("#sent").textContent = say("send.done", { printer: printer.name });
+    $("#sent").hidden = false;
+  }));
+  copying = false;
+  drawPrint();
+});
 
 $("#print").addEventListener("click", async () => {
   const printer = chosen();

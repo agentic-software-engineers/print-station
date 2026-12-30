@@ -60,6 +60,12 @@ func (p *Printer) answerStorage(conn net.Conn, config *tls.Config) {
 			say(fmt.Sprintf("227 Entering Passive Mode (0,0,0,0,%d,%d)", port>>8, port&0xff))
 		case "LIST", "RETR", "STOR":
 			p.transfer(command, value, content, say)
+		case "AVBL":
+			if p.Free == "" {
+				say("502 unknown")
+				continue
+			}
+			say("213 " + p.Free)
 		case "DELE":
 			if _, ok := p.Files()[value]; !ok {
 				say("550 there is no such thing")

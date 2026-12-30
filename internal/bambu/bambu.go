@@ -157,6 +157,9 @@ type Printer struct {
 	// job is the name of that print until it ends, and ran says whether a report has shown it.
 	job string
 	ran bool
+	// round counts the prints, and resting says whether the last report showed none.
+	round   int
+	resting bool
 	// sequence is the number of the last command, and waiting has who waits for an answer. It starts at the time, since
 	// the answers to other programs arrive here too.
 	sequence int
@@ -186,6 +189,8 @@ func Connect(a Address) *Printer {
 func (p *Printer) greet(client mqtt.Client) {
 	p.mu.Lock()
 	p.report = report{}
+	// Another print may have begun meanwhile.
+	p.round++
 	p.mu.Unlock()
 	client.Subscribe(p.topic("report"), 0, func(_ mqtt.Client, m mqtt.Message) { p.hear(m.Payload()) })
 	client.Publish(p.topic("request"), 0, false, fullStatus)
@@ -208,7 +213,14 @@ func (p *Printer) hear(message []byte) {
 		if p.ran {
 			p.job = ""
 		}
+		p.resting = true
+		// The pieces of this print say nothing about the next one.
+		delete(p.report, "s_obj")
 	default:
+		if p.resting {
+			p.resting = false
+			p.round++
+		}
 		// A print that shows up this late is another one.
 		if !p.ran && time.Since(p.started) > startTimeout {
 			p.job = ""
@@ -222,8 +234,8 @@ func (p *Printer) hear(message []byte) {
 func (p *Printer) Mine() bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	s := p.report.status(p.at)
-	return p.job != "" && s.Job == p.job && !s.State.Free()
+	name := value[string](p.report, "subtask_name")
+	return p.job != "" && name != nil && *name == p.job && !p.report.status(p.at).State.Free()
 }
 
 // Status is the last known status, without asking the printer.
@@ -238,6 +250,7 @@ func (p *Printer) current() printer.Status {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	s := p.report.status(p.at)
+	s.Round = p.round
 	// The reports take a moment to show a new print.
 	if s.State.Free() && time.Since(p.started) < startTimeout {
 		return printer.Status{State: printer.Preparing, Nozzle: s.Nozzle, NozzleTarget: s.NozzleTarget, Bed: s.Bed, BedTarget: s.BedTarget, Errors: s.Errors}

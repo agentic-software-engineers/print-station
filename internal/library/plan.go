@@ -4,8 +4,11 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"image/color"
 	"image/png"
+	"io"
+	"os"
 	"slices"
 	"strconv"
 )
@@ -34,17 +37,53 @@ func (l *Library) Plan(id string, plate int) (*Plan, error) {
 		return nil, err
 	}
 	defer func() { _ = archive.Close() }()
-	listed := readPieces(&archive.Reader, plate)
+	return planOf(&archive.Reader, plate), nil
+}
+
+// PlanIn is Plan for a file that does not stay in the library.
+func (l *Library) PlanIn(content io.Reader, plate int) (_ *Plan, err error) {
+	if err := os.MkdirAll(l.dir, 0o700); err != nil {
+		return nil, err
+	}
+	incoming, err := os.CreateTemp(l.dir, "*.tmp")
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, incoming.Close(), os.Remove(incoming.Name())) }()
+	size, err := io.Copy(incoming, io.LimitReader(content, SizeLimit+1))
+	if err != nil {
+		return nil, err
+	}
+	if size > SizeLimit {
+		return nil, ErrTooLarge
+	}
+	archive, err := zip.NewReader(incoming, size)
+	if err != nil {
+		return nil, ErrNotSliced
+	}
+	return planOf(archive, plate), nil
+}
+
+func planOf(archive *zip.Reader, plate int) *Plan {
+	plates, err := readPlates(archive)
+	if err != nil {
+		return nil
+	}
+	// With a single plate there is no doubt, whatever the printer calls it.
+	if len(plates) == 1 {
+		plate = plates[0].Number
+	}
+	listed := readPieces(archive, plate)
 	if len(listed) < 2 || len(listed) > mostPieces {
-		return nil, nil //nolint:nilnil // No plan is a usual answer.
+		return nil
 	}
 	// A file with a single plate of several may call its picture the first. The wrong picture shows none of the pieces.
 	for _, number := range []int{plate, 1} {
-		if plan := readPlan(&archive.Reader, number, listed); plan != nil {
-			return plan, nil
+		if plan := readPlan(archive, number, listed); plan != nil {
+			return plan
 		}
 	}
-	return nil, nil //nolint:nilnil // See above.
+	return nil
 }
 
 // readPieces reads the numbers of the pieces on a plate.

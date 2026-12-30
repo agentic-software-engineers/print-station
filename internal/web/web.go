@@ -168,6 +168,8 @@ func (s *Server) Handler(embedders ...string) http.Handler {
 	handle("GET /api/printers/{id}/camera", programs, s.camera)
 	handle("GET /api/printers/{id}/files", programs, s.stored)
 	handle("POST /api/printers/{id}/files", programs, s.fetch)
+	handle("POST /api/printers/{id}/send", programs, s.send)
+	handle("GET /api/printers/{id}/space", programs, s.space)
 	handle("DELETE /api/printers/{id}/files", programs, s.deleteStored)
 	handle("GET /api/printers/{id}/files/content", programs, s.download)
 	// Only people start or go on with a print, since someone has to look at the bed first.
@@ -442,6 +444,28 @@ func (s *Server) print(w http.ResponseWriter, r *http.Request) error {
 	return done(w, s.fleet.Print(r.Context(), r.PathValue("id"), in.File, in.Plate, s.files))
 }
 
+// send copies a file to a printer for later.
+func (s *Server) send(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ File string }
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	return done(w, s.fleet.Send(r.Context(), r.PathValue("id"), in.File, s.files))
+}
+
+// space tells how much the storage of a printer has left. The answer is empty when the printer does not say.
+func (s *Server) space(w http.ResponseWriter, r *http.Request) error {
+	free, ok, err := s.fleet.Free(r.Context(), r.PathValue("id"))
+	if err != nil {
+		return err
+	}
+	answer := map[string]int64{}
+	if ok {
+		answer["free"] = free
+	}
+	return reply(w, http.StatusOK, answer)
+}
+
 func (s *Server) act(action string) func(http.ResponseWriter, *http.Request) error {
 	return func(w http.ResponseWriter, r *http.Request) error {
 		return done(w, s.fleet.Act(r.Context(), r.PathValue("id"), action))
@@ -449,7 +473,7 @@ func (s *Server) act(action string) func(http.ResponseWriter, *http.Request) err
 }
 
 func (s *Server) pieces(w http.ResponseWriter, r *http.Request) error {
-	pieces, err := s.fleet.Pieces(r.PathValue("id"))
+	pieces, err := s.fleet.Pieces(r.Context(), r.PathValue("id"), s.files)
 	if err != nil {
 		return err
 	}

@@ -19,6 +19,9 @@ import (
 // replyTimeout is how long the storage may take for one answer.
 const replyTimeout = 30 * time.Second
 
+// freeTimeout is how long the question for the free space may take, since not every printer knows it.
+const freeTimeout = 10 * time.Second
+
 // folders are the places on the card of the printer that hold files to print. The first one takes new files.
 var folders = []string{"/", "/cache/", "/model/"}
 
@@ -207,6 +210,27 @@ func (p *Printer) Stored(ctx context.Context) (files []printer.Stored, err error
 		return err
 	})
 	return files, err
+}
+
+// Free is how many bytes the card has left. Newer printers report it, and others are asked.
+func (p *Printer) Free(ctx context.Context) (size int64, ok bool) {
+	p.mu.Lock()
+	said := value[int64](p.report, freeKey)
+	p.mu.Unlock()
+	if said != nil && *said >= 0 {
+		return *said << 10, true
+	}
+	ctx, cancel := context.WithTimeout(ctx, freeTimeout)
+	defer cancel()
+	err := p.withStorage(ctx, func(s *storage) error {
+		answer, err := s.ask("AVBL", "213")
+		if err != nil {
+			return err
+		}
+		size, err = strconv.ParseInt(answer, 10, 64)
+		return err
+	})
+	return size, err == nil && size >= 0
 }
 
 // Fetch copies a file from the card of the printer.
