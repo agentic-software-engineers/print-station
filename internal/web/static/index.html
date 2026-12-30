@@ -143,7 +143,11 @@
     </div>
     <p class="error" role="alert" hidden></p>
     <label id="print-on" hidden><span data-text="print.on"></span><select></select></label>
-    <button id="print" class="main" data-text="print.go"></button>
+    <div class="row">
+      <button id="print" class="main" data-text="print.go"></button>
+      <button id="send" data-text="send"></button>
+    </div>
+    <small id="sent" role="status" hidden></small>
     <small id="print-not" hidden></small>
     <button id="remove-file"></button>
   </dialog>
@@ -170,6 +174,7 @@
       <h2 id="storage-title" data-text="stored"></h2>
       <button id="close-storage" class="quiet" data-text="close"></button>
     </div>
+    <p class="space muted" role="status" hidden></p>
     <p class="hint"></p>
     <p class="error" role="alert" hidden></p>
     <ul></ul>
@@ -181,6 +186,7 @@
       <button id="close-skip" class="quiet" data-text="close"></button>
     </div>
     <p data-text="skip.text"></p>
+    <p id="skip-wait" class="hint" role="status" aria-busy="true" data-text="skip.wait" hidden></p>
     <div id="plate" hidden>
       <canvas></canvas>
       <div id="marks" role="group" aria-labelledby="skip-title"></div>

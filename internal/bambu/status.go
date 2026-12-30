@@ -4,6 +4,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"path"
+	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/agentic-software-engineers/print-station/internal/printer"
@@ -11,6 +15,12 @@ import (
 
 // report is what the printer has said so far. It sends everything when asked, and later only what changed.
 type report map[string]json.RawMessage
+
+// freeKey is how newer printers call the space that is left on the card, in units of 1024 bytes.
+const freeKey = "tl_external_free_kb"
+
+// platePath is a plate that a printer has unpacked. Then it does not name the file.
+var platePath = regexp.MustCompile(`/plate_([1-9][0-9]{0,2})\.gcode$`)
 
 // states translates the states of Bambu Lab.
 var states = map[string]printer.State{
@@ -32,6 +42,13 @@ func (r report) merge(message []byte) bool {
 		return false
 	}
 	maps.Copy(r, said.Print)
+	// Later reports replace what stands around this value, and may leave it out.
+	device := value[struct {
+		Cam map[string]json.RawMessage `json:"cam"`
+	}](said.Print, "device")
+	if device != nil && device.Cam[freeKey] != nil {
+		r[freeKey] = device.Cam[freeKey]
+	}
 	return true
 }
 
@@ -53,6 +70,11 @@ func (r report) status(at time.Time) printer.Status {
 	if job := value[string](r, "subtask_name"); job != nil {
 		s.Job = *job
 	}
+	s.File, s.Plate = r.file()
+	// A print that was started at the printer may have no name.
+	if s.Job == "" {
+		s.Job = strings.TrimSuffix(strings.TrimSuffix(s.File, ".3mf"), ".gcode")
+	}
 	s.Progress = value[int](r, "mc_percent")
 	s.Layer, s.Layers = value[int](r, "layer_num"), value[int](r, "total_layer_num")
 	if skipped := value[[]int](r, "s_obj"); skipped != nil {
@@ -63,6 +85,25 @@ func (r report) status(at time.Time) printer.Status {
 		s.FinishAt = &finish
 	}
 	return s
+}
+
+// file is the name of the file that prints and the number of its plate. What the printer does not tell is empty or 0.
+func (r report) file() (name string, plate int) {
+	// The number comes with quotes or without.
+	if raw, err := strconv.Atoi(strings.Trim(string(r["plate_idx"]), `"`)); err == nil && raw > 0 {
+		plate = raw
+	}
+	said := value[string](r, "gcode_file")
+	if said == nil {
+		return "", plate
+	}
+	if m := platePath.FindStringSubmatch(*said); m != nil {
+		plate, _ = strconv.Atoi(m[1])
+	}
+	if name = path.Base(*said); !strings.EqualFold(path.Ext(name), ".3mf") {
+		name = ""
+	}
+	return name, plate
 }
 
 // errors are the codes the way Bambu Lab writes them in its help pages.

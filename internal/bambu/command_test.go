@@ -223,3 +223,54 @@ func TestAPrintIsMineUntilItEnds(t *testing.T) {
 		want(p, "a print that shows up too late", false)
 	})
 }
+
+func TestTheStatusNamesTheFileThatPrints(t *testing.T) {
+	for said, want := range map[string]printer.Status{
+		`"gcode_file":"vase.gcode.3mf","subtask_name":""`:                                {File: "vase.gcode.3mf", Job: "vase"},
+		`"gcode_file":"vase.gcode.3mf","subtask_name":"Vase","plate_idx":2`:              {File: "vase.gcode.3mf", Job: "Vase", Plate: 2},
+		`"gcode_file":"/data/Metadata/plate_3.gcode","subtask_name":"A","plate_idx":"1"`: {Job: "A", Plate: 3},
+		`"gcode_file":"","subtask_name":"A","plate_idx":0`:                               {Job: "A"},
+	} {
+		p := &Printer{report: report{}}
+		p.hear([]byte(`{"print":{"gcode_state":"RUNNING",` + said + `}}`))
+		if got := p.current(); got.File != want.File || got.Job != want.Job || got.Plate != want.Plate {
+			t.Errorf("%s gives %q, %q and %d, want %q, %q and %d", said, got.File, got.Job, got.Plate, want.File, want.Job, want.Plate)
+		}
+	}
+}
+
+func TestEveryPrintHasItsOwnRoundAndPieces(t *testing.T) {
+	p := &Printer{report: report{}}
+	p.hear([]byte(`{"print":{"gcode_state":"RUNNING","s_obj":[7]}}`))
+	first := p.current()
+	p.hear([]byte(`{"print":{"gcode_state":"PAUSE"}}`))
+	if same := p.current(); same.Round != first.Round || !slices.Equal(same.Skipped, []int{7}) {
+		t.Errorf("a pause changes the round from %d to %d with %v skipped", first.Round, same.Round, same.Skipped)
+	}
+	p.hear([]byte(`{"print":{"gcode_state":"FINISH"}}`))
+	p.hear([]byte(`{"print":{"gcode_state":"PREPARE"}}`))
+	if next := p.current(); next.Round == first.Round || len(next.Skipped) != 0 {
+		t.Errorf("the next print has the round %d after %d, and %v skipped", next.Round, first.Round, next.Skipped)
+	}
+}
+
+func TestTheFreeSpaceComesFromTheReportOrTheCard(t *testing.T) {
+	for name, c := range map[string]struct {
+		report, card string
+		want         int64
+		ok           bool
+	}{
+		"the report":   {`,"device":{"cam":{"tl_external_free_kb":2048}}`, "1", 2 << 20, true},
+		"the card":     {"", "123456", 123456, true},
+		"none of them": {"", "", 0, false},
+	} {
+		fake := bambutest.Start(t, bambutest.Serial)
+		fake.Free = c.card
+		p := connected(t, fake, "IDLE")
+		p.hear([]byte(`{"print":{"gcode_state":"IDLE"` + c.report + `}}`))
+		p.hear([]byte(`{"print":{"device":{"cam":{}}}}`))
+		if got, ok := p.Free(t.Context()); got != c.want || ok != c.ok {
+			t.Errorf("%s: Free = %d and %v, want %d and %v", name, got, ok, c.want, c.ok)
+		}
+	}
+}

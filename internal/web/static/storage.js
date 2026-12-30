@@ -7,6 +7,7 @@ const dialog = $("#storage");
 const list = $("ul", dialog);
 const hint = $(".hint", dialog);
 const place = $(".error", dialog);
+const space = $(".space", dialog);
 
 // round counts the openings, so a late answer does not end up in the list of another printer.
 let round = 0;
@@ -16,6 +17,7 @@ export async function openStorage(id) {
   const at = `api/printers/${encodeURIComponent(id)}/files`;
   list.replaceChildren();
   list.inert = false;
+  space.hidden = true;
   hint.textContent = say("stored.wait");
   hint.setAttribute("aria-busy", "true");
   show(place);
@@ -32,6 +34,31 @@ export async function openStorage(id) {
   show(place, problem);
   list.replaceChildren(...files.map((file) => row(at, file)));
   hint.textContent = files.length || problem ? "" : say("stored.none");
+  if (problem) return;
+  // The printer is asked for the free space afterwards, since it may take its time or not know it.
+  used = files.reduce((sum, { size }) => sum + size, 0);
+  free = undefined;
+  drawSpace();
+  const answer = await ask("GET", `api/printers/${encodeURIComponent(id)}/space`).catch(() => ({}));
+  if (mine !== round) return;
+  free = answer.free ?? null;
+  drawSpace();
+}
+
+// used is what the listed files take, and free what is left: undefined before the answer, and null without one.
+let used = 0;
+let free;
+
+function amount(bytes) {
+  const [value, unit] = bytes >= 1e9 ? [bytes / 1e9, "GB"] : [bytes && Math.max(0.1, bytes / 1e6), "MB"];
+  return `${value.toLocaleString(document.documentElement.lang, { maximumFractionDigits: 1 })} ${unit}`;
+}
+
+function drawSpace() {
+  const parts = [say("stored.used", { size: amount(used) })];
+  if (free !== undefined) parts.push(free === null ? say("stored.free.unknown") : say("stored.free", { size: amount(free) }));
+  space.textContent = parts.join(" · ");
+  space.hidden = false;
 }
 
 function row(at, { path, name, size }) {
@@ -77,8 +104,13 @@ function row(at, { path, name, size }) {
   $(".no", item).addEventListener("click", () => sure(false));
   $(".yes", item).addEventListener("click", () => work(say("stored.deleting"), async () => {
     sure(false);
+    const mine = round;
     await ask("DELETE", `${at}?${query}`);
     item.remove();
+    if (mine !== round) return;
+    used -= size;
+    if (free) free += size;
+    drawSpace();
     if (!list.children.length) hint.textContent = say("stored.none");
   }));
   return item;

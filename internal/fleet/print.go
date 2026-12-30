@@ -188,6 +188,49 @@ func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *
 	return p.Start(ctx, printer.Job{Path: at, Name: file.Name, Plate: plate})
 }
 
+// Send copies a file to a printer without printing it. A file that is there already is not copied again.
+func (f *Fleet) Send(ctx context.Context, id, fileID string, files *library.Library) error {
+	p, err := f.get(id)
+	if err != nil {
+		return err
+	}
+	file, err := files.Get(fileID)
+	if err != nil {
+		return err
+	}
+	// One plate for this model is enough, since the choice comes later.
+	if !slices.ContainsFunc(file.Plates, func(plate library.Plate) bool { return fits(file, plate.Number, p.Model()) == nil }) {
+		return ErrModel
+	}
+	done, err := f.Copying()
+	if err != nil {
+		return err
+	}
+	defer done()
+	if !p.starting.TryLock() {
+		return printer.ErrBusy
+	}
+	defer p.starting.Unlock()
+	if err := f.free(p); err != nil {
+		return err
+	}
+	// The copy goes on when the page that asked for it closes.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), transferTimeout)
+	defer cancel()
+	_, err = bring(ctx, p, file, files)
+	return err
+}
+
+// Free is how many bytes the storage of a printer has left, if it tells.
+func (f *Fleet) Free(ctx context.Context, id string) (size int64, ok bool, err error) {
+	p, err := f.get(id)
+	if err != nil {
+		return 0, false, err
+	}
+	size, ok = p.Free(ctx)
+	return size, ok, nil
+}
+
 // Copying keeps an update away from a file on its way until the given function is called. It fails during an update.
 func (f *Fleet) Copying() (done func(), err error) {
 	if !f.sending.TryRLock() {

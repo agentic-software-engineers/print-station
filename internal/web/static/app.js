@@ -81,6 +81,8 @@ function finishText(finishAt) {
 
 function details(status) {
   const rows = [];
+  if (status.file) rows.push(["details.file", status.file]);
+  if (status.plate) rows.push(["details.plate", String(status.plate)]);
   if (status.layer != null && status.layers) rows.push(["details.layer", say("details.layer.of", status)]);
   const heat = (now, target) => (target ? say("details.target", { now: Math.round(now), target: Math.round(target) }) : `${Math.round(now)} °C`);
   if (status.nozzle != null) rows.push(["details.nozzle", heat(status.nozzle, status.nozzleTarget)]);

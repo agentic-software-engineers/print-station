@@ -26,14 +26,23 @@ export async function openSkip(id) {
   printer = id;
   plan = points = null;
   chosen = 0;
+  show($(".error", dialog));
   $("#plate").hidden = true;
   $("#marks").replaceChildren();
   drawChoice();
   dialog.showModal();
-  await attempt($(".error", dialog), async () => {
-    const answer = await ask("GET", `api/printers/${encodeURIComponent(id)}/pieces`);
-    if (mine === round) take(answer);
-  });
+  $("#skip-wait").hidden = false;
+  let answer;
+  let problem;
+  try {
+    answer = await ask("GET", `api/printers/${encodeURIComponent(id)}/pieces`);
+  } catch (caught) {
+    problem = caught;
+  }
+  if (mine !== round) return;
+  $("#skip-wait").hidden = true;
+  show($(".error", dialog), problem);
+  if (answer) take(answer);
 }
 
 function take(answer) {

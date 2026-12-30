@@ -207,8 +207,8 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #look[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 #look h2 { overflow-wrap: anywhere; min-width: 0; }
 #remove-file { justify-self: start; }
-#print { width: 100%; }
-#print-not { text-align: center; }
+#print, #send { flex: 1; }
+:is(#print-not, #sent) { text-align: center; }
 
 :is(#sure, #storage, #skip)[open] { display: grid; gap: 16px; }
 
