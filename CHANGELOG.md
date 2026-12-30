@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.2.0](https://github.com/agentic-software-engineers/print-station/compare/v2.1.0...v2.2.0) (2026-12-30)
+
+
+### Features
+
+* **web:** send files without printing and recognize what prints ([#35](https://github.com/agentic-software-engineers/print-station/issues/35)) (@Zomt3c) ([7fa92d6](https://github.com/agentic-software-engineers/print-station/commit/7fa92d631f827249451ef29b6f82c256c427da35))
+* **web:** skip a failed piece while the others go on printing ([#33](https://github.com/agentic-software-engineers/print-station/issues/33)) (@Zomt3c) ([4261266](https://github.com/agentic-software-engineers/print-station/commit/4261266423844f0fb9743a7083a804bf15b742fd))
+
 ## [2.1.0](https://github.com/agentic-software-engineers/print-station/compare/v2.0.0...v2.1.0) (2026-12-28)
 
 
