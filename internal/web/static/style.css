@@ -225,7 +225,15 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #skip-legend i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--soft); background: currentColor; }
 
 .actions button { flex: 1; }
-.facts h3 { color: var(--soft); }
+:is(.facts, .slots) h3 { color: var(--soft); }
+.slots ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.slots li { display: flex; align-items: center; gap: 8px; }
+:is(.slots, #rolls) i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--soft); }
+:is(.slots, #rolls) .unknown { border-style: dashed; }
+#rolls-box { display: grid; gap: 8px; }
+#rolls li { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
+#rolls .wanted { display: flex; align-items: center; gap: 8px; min-width: 8.5em; }
+#rolls select { flex: 1; min-width: 9em; }
 .icon { display: grid; place-items: center; flex: none; width: 48px; height: 48px; padding: 0; border: 1px solid var(--line); border-radius: 12px; color: var(--accent); }
 .icon:hover { border-color: var(--accent); }
 .icon.delete { color: var(--error); }

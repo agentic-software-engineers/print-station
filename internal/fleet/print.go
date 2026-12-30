@@ -148,16 +148,16 @@ func (f *Fleet) Delete(ctx context.Context, id, name string) error {
 }
 
 // Print sends a plate of a file to a printer and starts it. Someone has to look first whether the bed is empty.
-func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *library.Library) error {
+func (f *Fleet) Print(ctx context.Context, id string, order Order, files *library.Library) error {
 	p, err := f.get(id)
 	if err != nil {
 		return err
 	}
-	file, err := files.Get(fileID)
+	file, err := files.Get(order.File)
 	if err != nil {
 		return err
 	}
-	if err := fits(file, plate, p.Model()); err != nil {
+	if err := fits(file, order.Plate, p.Model()); err != nil {
 		return err
 	}
 	done, err := f.Copying()
@@ -176,6 +176,9 @@ func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *
 	// The print goes on when the page that started it closes.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), transferTimeout)
 	defer cancel()
+	if _, err := slotsFor(order, files, p.Status()); err != nil {
+		return err
+	}
 	at, err := bring(ctx, p, file, files)
 	if err != nil {
 		return err
@@ -184,8 +187,13 @@ func (f *Fleet) Print(ctx context.Context, id, fileID string, plate int, files *
 	if err := f.free(p); err != nil {
 		return err
 	}
-	p.pieces.begin(file, plate, files)
-	return p.Start(ctx, printer.Job{Path: at, Name: file.Name, Plate: plate})
+	// Someone may have taken out a roll as well.
+	slots, err := slotsFor(order, files, p.Status())
+	if err != nil {
+		return err
+	}
+	p.pieces.begin(file, order.Plate, files)
+	return p.Start(ctx, printer.Job{Path: at, Name: file.Name, Plate: order.Plate, Slots: slots})
 }
 
 // Send copies a file to a printer without printing it. A file that is there already is not copied again.

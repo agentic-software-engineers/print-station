@@ -19,6 +19,8 @@ type Printer struct {
 	Foreign bool
 	// File and Job are what it says about its print.
 	File, Job string
+	// Slots are its places for rolls.
+	Slots []printer.Slot
 
 	mu    sync.Mutex
 	state printer.State
@@ -67,7 +69,7 @@ func (p *Printer) do(what string, state printer.State) error {
 func (p *Printer) Status() printer.Status {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return printer.Status{State: p.state, Skipped: p.skip, File: p.File, Job: p.Job, Round: p.round}
+	return printer.Status{State: p.state, Skipped: p.skip, File: p.File, Job: p.Job, Round: p.round, Slots: p.Slots}
 }
 
 // Picture has only the beginning of one.
@@ -127,7 +129,11 @@ func (p *Printer) Delete(ctx context.Context, path string) error {
 
 // Start prints.
 func (p *Printer) Start(_ context.Context, job printer.Job) error {
-	return p.do("start "+job.Path, printer.Printing)
+	what := "start " + job.Path
+	if job.Slots != nil {
+		what += fmt.Sprint(" from ", job.Slots)
+	}
+	return p.do(what, printer.Printing)
 }
 
 // Mine is not Foreign.

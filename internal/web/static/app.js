@@ -5,6 +5,7 @@ import { $, ask, askTwice, attempt, confirmed, during, onSignedOut, say, show, t
 import { drawFiles, loadFiles } from "./files.js";
 import { preferPrinter, usePrinters } from "./print.js";
 import { openSkip } from "./skip.js";
+import { drawSlots } from "./slots.js";
 import { openStorage } from "./storage.js";
 import { closeMenu, drawMenu } from "./menu.js";
 import { drawUpdate, hideUpdate, loadUpdate } from "./update.js";
@@ -126,6 +127,7 @@ function drawPrinter(card, { id, name, status, skippable }) {
   const rows = details(status);
   $(".facts", card).hidden = !current || rows.length === 0;
   $("dl", card).replaceChildren(...rows);
+  drawSlots($(".slots", card), current ? status.slots : []);
   const offline = status.state === "offline";
   card.dataset.offline = offline;
   // The overview keeps the place of the picture, so the cards look alike.

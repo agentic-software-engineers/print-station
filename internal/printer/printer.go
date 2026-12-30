@@ -62,8 +62,22 @@ type Status struct {
 	BedTarget    *float64   `json:"bedTarget,omitempty"`
 	// Skipped are the numbers of the pieces the printer leaves out of this print.
 	Skipped []int `json:"skipped,omitempty"`
+	// Slots are the places for rolls that the printer changes between by itself.
+	Slots []Slot `json:"slots,omitempty"`
 	// Errors are the codes of the maker for what is wrong right now.
 	Errors []string `json:"errors,omitempty"`
+}
+
+// Slot is a place for a roll of filament.
+type Slot struct {
+	// ID is what the printer calls the slot. People count the places of each unit from 1, and Unit is 0 when there is one.
+	ID    int  `json:"id"`
+	Unit  int  `json:"unit,omitempty"`
+	Place int  `json:"place"`
+	Empty bool `json:"empty,omitempty"`
+	// Type is the material, such as PLA, and Color looks like #ff0000. Both are empty when the printer does not know them.
+	Type  string `json:"type,omitempty"`
+	Color string `json:"color,omitempty"`
 }
 
 // Stored is a file to print on the storage of a printer.
@@ -78,6 +92,9 @@ type Stored struct {
 type Job struct {
 	Path, Name string
 	Plate      int
+	// Slots has the slot for each filament of the file, in their order, and -1 for one the plate does without. Without any
+	// the printer takes the roll outside.
+	Slots []int
 }
 
 // Printer is a printer Print Station is connected to.

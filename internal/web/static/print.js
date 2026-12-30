@@ -2,6 +2,7 @@
 
 import { loadPicture, noPicture } from "./camera.js";
 import { $, ask, attempt, during, say, show, wait } from "./core.js";
+import { chosenSlots, offerSlots, slotsReady } from "./slots.js";
 
 let printers = [];
 let job = null;
@@ -13,6 +14,8 @@ let sending = false;
 let copying = false;
 // round counts the questions, so a late picture does not show the bed of another printer.
 let round = 0;
+// question is the print that is asked about, once its filaments are known.
+let question = null;
 
 const chosen = () => printers.find(({ id }) => id === $("#print-on select").value);
 
@@ -28,6 +31,7 @@ export function usePrinters(list) {
     select.replaceChildren(...list.map(({ id, name }) => new Option(name, id, false, id === before)));
   }
   $("#print-on").hidden = list.length < 2;
+  drawRolls();
   drawPrint();
 }
 
@@ -52,6 +56,16 @@ function drawPrint() {
   $("#send").disabled = !free || copying;
   $("#print-not").hidden = free;
   $("#print-not").textContent = say(["offline", "unknown", undefined].includes(state) ? "print.off" : "print.busy");
+}
+
+// drawRolls offers the slots of the printer that is asked about. Other rolls in it start the choice over.
+function drawRolls() {
+  if (!question || sending) return;
+  const slots = printers.find(({ id }) => id === question.printer.id)?.status.slots ?? [];
+  const shown = JSON.stringify(slots);
+  if (question.shown === shown) return;
+  question.shown = shown;
+  offerSlots(question.filaments, slots, () => { $("#sure-yes").disabled = sending || !slotsReady(); });
 }
 
 $("#print-on select").addEventListener("change", () => {
@@ -89,9 +103,18 @@ $("#print").addEventListener("click", async () => {
   noPicture(figure, say("camera.wait"));
   $("#sure-text").textContent = say("print.sure.text", { printer: printer.name, file: asked.file.name });
   $("#sure-yes").onclick = () => start(printer, asked);
-  show($(".error", dialog));
+  show($(".error[role=alert]", dialog));
+  question = null;
+  offerSlots([]);
+  $("#sure-yes").disabled = true;
   dialog.showModal();
   $("#sure-no").focus();
+  attempt($(".error[role=alert]", dialog), async () => {
+    const { filaments } = await ask("GET", `api/files/${asked.file.id}/plates/${asked.plate.number}/filaments`);
+    if (!wanted()) return;
+    question = { printer, filaments };
+    drawRolls();
+  });
   while (wanted()) {
     await loadPicture(figure, printer.id, wanted);
     await wait(1);
@@ -100,14 +123,14 @@ $("#print").addEventListener("click", async () => {
 
 function busy(on) {
   sending = on;
-  $("#sure-yes").disabled = on;
+  $("#sure-yes").disabled = on || !slotsReady();
   $("#sure-no").hidden = on;
 }
 
 async function start(printer, { file, plate }) {
   busy(true);
-  await attempt($("#sure .error"), () => during($("#sure-yes"), say("print.wait"), async () => {
-    await ask("POST", `api/printers/${encodeURIComponent(printer.id)}/print`, { file: file.id, plate: plate.number });
+  await attempt($("#sure .error[role=alert]"), () => during($("#sure-yes"), say("print.wait"), async () => {
+    await ask("POST", `api/printers/${encodeURIComponent(printer.id)}/print`, { file: file.id, plate: plate.number, slots: chosenSlots() });
     $("#sure").close();
     $("#look").close();
     location.hash = printer.id;
@@ -117,6 +140,7 @@ async function start(printer, { file, plate }) {
 }
 
 $("#sure-no").addEventListener("click", () => $("#sure").close());
+$("#sure").addEventListener("close", () => { question = null; });
 // A file on its way cannot be called back, so the question stays until it is there.
 $("#sure").addEventListener("cancel", (event) => {
   if (sending) event.preventDefault();
