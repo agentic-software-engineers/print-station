@@ -54,11 +54,13 @@ var (
 
 // File is a sliced file and what it says about itself.
 type File struct {
-	ID     string    `json:"id"`
-	Name   string    `json:"name"`
-	Size   int64     `json:"size"`
-	Added  time.Time `json:"added"`
-	Plates []Plate   `json:"plates"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Original is the name the file came with. Files from before Print Station kept it have none.
+	Original string    `json:"original,omitempty"`
+	Size     int64     `json:"size"`
+	Added    time.Time `json:"added"`
+	Plates   []Plate   `json:"plates"`
 }
 
 // Plate is one print of a file. Seconds and grams are 0 when the file does not name them.
@@ -130,7 +132,7 @@ func (l *Library) Add(name string, content io.Reader) (_ File, err error) {
 	if err != nil {
 		return File{}, err
 	}
-	f := File{ID: strings.ToLower(rand.Text()[:12]), Name: Title(name), Size: size, Added: time.Now().UTC(), Plates: plates}
+	f := File{ID: strings.ToLower(rand.Text()[:12]), Name: Title(name), Original: original(name), Size: size, Added: time.Now().UTC(), Plates: plates}
 	about, err := json.Marshal(f)
 	if err != nil {
 		return File{}, err
@@ -145,6 +147,23 @@ func (l *Library) Add(name string, content io.Reader) (_ File, err error) {
 		return File{}, errors.Join(err, os.Remove(l.path(f.ID, ".json")))
 	}
 	return f, nil
+}
+
+// Source is the name the file came with, or else the one for people.
+func (f File) Source() string { return cmp.Or(f.Original, f.Name) }
+
+// original is the name of a file without what no name holds.
+func original(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, strings.ToValidUTF8(name, ""))
+	if utf8.RuneCountInString(name) > 255 {
+		name = string([]rune(name)[:255])
+	}
+	return name
 }
 
 // Title makes a name for people from the name of a file.

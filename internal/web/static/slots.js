@@ -14,7 +14,8 @@ let changed = () => {};
 
 export const slotName = ({ unit, place }) => (unit ? say("slots.unit", { unit, place }) : say("slots.place", { place }));
 
-function dot(color) {
+// dot is the color of a filament, or a dashed circle for an unknown one.
+export function dot(color) {
   const mark = document.createElement("i");
   if (color) mark.style.backgroundColor = color;
   else mark.className = "unknown";

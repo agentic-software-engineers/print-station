@@ -210,7 +210,7 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #print, #send { flex: 1; }
 :is(#print-not, #sent) { text-align: center; }
 
-:is(#sure, #storage, #skip)[open] { display: grid; gap: 16px; }
+:is(#sure, #storage, #prints, #skip)[open] { display: grid; gap: 16px; }
 
 #plate { position: relative; justify-self: center; width: min(100%, 60dvh); border: 1px solid var(--line); border-bottom: 4px solid var(--soft); border-radius: 12px; overflow: hidden; background: var(--page); }
 #plate canvas { display: block; width: 100%; cursor: pointer; }
@@ -230,8 +230,8 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 :is(.facts, .slots) h3 { color: var(--soft); }
 .slots ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .slots li { display: flex; align-items: center; gap: 8px; }
-:is(.slots, #rolls) i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--soft); }
-:is(.slots, #rolls) .unknown { border-style: dashed; }
+:is(.slots, #rolls, #prints) i { flex: none; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--soft); }
+:is(.slots, #rolls, #prints) .unknown { border-style: dashed; }
 #rolls-box { display: grid; gap: 8px; }
 #rolls li { flex-wrap: wrap; justify-content: flex-start; gap: 8px; }
 #rolls .wanted { display: flex; align-items: center; gap: 8px; min-width: 8.5em; }
@@ -241,6 +241,9 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 .icon.delete { color: var(--error); }
 .icon svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 #storage li { flex-wrap: wrap; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
+#prints li { display: grid; justify-content: start; gap: 4px; padding: 12px 0; border-top: 1px solid var(--line); }
+#prints strong { overflow-wrap: anywhere; }
+#prints span { display: flex; align-items: center; gap: 8px; }
 #storage li > div:first-child { flex: 1; min-width: 0; display: grid; }
 #storage .yes { color: var(--error); }
 #storage ul[inert] { opacity: .6; }
