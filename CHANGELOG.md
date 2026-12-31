@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.4.0](https://github.com/agentic-software-engineers/print-station/compare/v2.3.0...v2.4.0) (2026-12-31)
+
+
+### Features
+
+* **web:** list the prints started from here ([#41](https://github.com/agentic-software-engineers/print-station/issues/41)) (@Zomt3c) ([c4f2bcc](https://github.com/agentic-software-engineers/print-station/commit/c4f2bcce308146b6e5f98a419110968dd637f738))
+* **web:** replace files with the same name on the printer ([#38](https://github.com/agentic-software-engineers/print-station/issues/38)) (@Zomt3c) ([6854a97](https://github.com/agentic-software-engineers/print-station/commit/6854a97f5dd86e337bf74fb6442699136524ce3c))
+* **web:** say in plain words what is wrong with the printer ([#40](https://github.com/agentic-software-engineers/print-station/issues/40)) (@Zomt3c) ([238f79b](https://github.com/agentic-software-engineers/print-station/commit/238f79baf3b585f098d4c52ff39e40b7c583b6a7))
+
 ## [2.3.0](https://github.com/agentic-software-engineers/print-station/compare/v2.2.0...v2.3.0) (2026-12-30)
 
 
