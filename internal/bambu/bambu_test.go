@@ -198,6 +198,49 @@ func TestTheErrorsAreWrittenTheWayOfTheMaker(t *testing.T) {
 	}
 }
 
+func TestTheErrorsSayWhatTheyMean(t *testing.T) {
+	for code, want := range map[string]printer.ProblemKind{
+		"0300-8004":               printer.FilamentEmpty,
+		"0702-8011":               printer.FilamentEmpty,
+		"1200-8010":               printer.FilamentStuck,
+		"07FF-8003":               printer.FilamentStuck,
+		"0700-8007":               printer.NozzleClogged,
+		"0500-400C":               printer.CardMissing,
+		"0300-400C":               printer.Canceled,
+		"HMS 0701-2200-0002-0001": printer.FilamentEmpty,
+		"HMS 0700-2000-0003-0002": printer.FilamentSwitched,
+		"HMS 1200-3000-0002-0002": printer.TagUnread,
+		"HMS 0300-0100-0001-0003": printer.HeatWrong,
+		"HMS 0500-0200-0002-0001": printer.NoInternet,
+		// At the roll outside, the code asks whether filament comes out.
+		"07FF-8007": printer.OtherProblem,
+		// The AMS dries with the power of the printer, and no slot is empty.
+		"HMS 0700-2500-0002-0001": printer.OtherProblem,
+		// The voltage is wrong, not the heat.
+		"HMS 0300-0100-0001-000E": printer.OtherProblem,
+		"0300-FFFF":               printer.OtherProblem,
+	} {
+		if got := problem(code); got.Kind != want || got.Code != code {
+			t.Errorf("%s is %q, want %q", code, got.Kind, want)
+		}
+	}
+}
+
+func TestEveryErrorLeadsToTheHelpOfTheMaker(t *testing.T) {
+	r := report{}
+	r.merge([]byte(`{"print":{"print_error":50364420,"hms":[{"attr":117448704,"code":131073}]}}`))
+
+	got := r.status(time.Now()).Problems
+
+	want := []printer.Problem{
+		{Code: "0300-8004", Kind: printer.FilamentEmpty, Help: "https://wiki.bambulab.com/en/hms/error-code"},
+		{Code: "HMS 0700-2000-0002-0001", Kind: printer.FilamentEmpty, Help: "https://e.bambulab.com/index.php?e=0700200000020001&s=device_hms&lang={language}"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the problems are %v, want %v", got, want)
+	}
+}
+
 func TestAPictureThatFailsDoesNotTurnIntoAnOldOne(t *testing.T) {
 	c := &camera{picture: []byte("old"), next: newShot(), stop: func() {}}
 	got := make(chan error, 1)

@@ -80,6 +80,22 @@ function finishText(finishAt) {
   return say("finish.later", { time, day: at.toLocaleDateString(language, { weekday: "long", day: "numeric", month: "long" }) });
 }
 
+// helpFor leads to what the maker of the printer writes about a problem. Nothing goes there before a person opens it.
+function helpFor({ code, help }) {
+  const link = document.createElement(help ? "a" : "span");
+  link.className = "help";
+  link.textContent = help ? say("details.errors.help", { code }) : code;
+  if (help) Object.assign(link, { href: help.replace("{language}", document.documentElement.lang), target: "_blank", rel: "noreferrer" });
+  return link;
+}
+
+// problemText says what is wrong. Several codes often mean the same, and what has words of its own says more than the rest.
+function problemText(problems = []) {
+  const kinds = new Set(problems.map(({ kind }) => kind));
+  if (kinds.size > 1) kinds.delete("other");
+  return [...kinds].map((kind) => say(`problem.${kind}`)).join("\n");
+}
+
 function details(status) {
   const rows = [];
   if (status.file) rows.push(["details.file", status.file]);
@@ -88,19 +104,19 @@ function details(status) {
   const heat = (now, target) => (target ? say("details.target", { now: Math.round(now), target: Math.round(target) }) : `${Math.round(now)} °C`);
   if (status.nozzle != null) rows.push(["details.nozzle", heat(status.nozzle, status.nozzleTarget)]);
   if (status.bed != null) rows.push(["details.bed", heat(status.bed, status.bedTarget)]);
-  if (status.errors) rows.push(["details.errors", status.errors.join(", ")]);
+  if (status.problems) rows.push(["details.errors", status.problems.map(helpFor)]);
   return rows.flatMap(([key, value]) => {
     const term = document.createElement("dt");
     const text = document.createElement("dd");
     term.textContent = say(key);
-    text.textContent = value;
+    text.append(...[value].flat());
     return [term, text];
   });
 }
 
 // markOf is the colour of the dot beside a state. The words always say the same.
 function markOf(status) {
-  if (status.errors) return "help";
+  if (status.problems) return "help";
   return { idle: "good", finished: "good", preparing: "busy", printing: "busy", paused: "wait", failed: "wait" }[status.state] ?? "off";
 }
 
@@ -115,7 +131,8 @@ function drawPrinter(card, { id, name, status, skippable }) {
   const title = say(`state.${status.state}`);
   // Screen readers read the state again whenever it is written, so it is written only when it changed.
   if ($(".state", card).textContent !== title) $(".state", card).textContent = title;
-  $(".problem", card).hidden = !status.errors;
+  $(".problem", card).hidden = !status.problems;
+  $(".problem", card).textContent = problemText(status.problems);
   // The printer keeps the values of its last print until the next one. They only matter while it prints.
   const ended = ["finished", "failed"].includes(status.state);
   $(".next", card).hidden = !ended || !current;
@@ -126,7 +143,10 @@ function drawPrinter(card, { id, name, status, skippable }) {
   $(".finish", card).textContent = status.finishAt ? finishText(status.finishAt) : "";
   const rows = details(status);
   $(".facts", card).hidden = !current || rows.length === 0;
-  $("dl", card).replaceChildren(...rows);
+  // The links in it keep the focus of the keyboard as long as nothing changes.
+  const list = document.createElement("dl");
+  list.append(...rows);
+  if (!list.isEqualNode($("dl", card))) $("dl", card).replaceWith(list);
   drawSlots($(".slots", card), current ? status.slots : []);
   const offline = status.state === "offline";
   card.dataset.offline = offline;

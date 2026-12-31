@@ -66,6 +66,92 @@ type Status struct {
 	Slots []Slot `json:"slots,omitempty"`
 	// Errors are the codes of the maker for what is wrong right now.
 	Errors []string `json:"errors,omitempty"`
+	// Problems say what the errors mean, one for each and in the same order.
+	Problems []Problem `json:"problems,omitempty"`
+}
+
+// Problem is what an error of the maker means.
+type Problem struct {
+	Code string      `json:"code"`
+	Kind ProblemKind `json:"kind"`
+	// Help is the page of the maker about it. {language} in it stands for the code of a language, such as "en".
+	Help string `json:"help,omitempty"`
+}
+
+// ProblemKind is a problem as a person sees it, the same for every maker.
+type ProblemKind string
+
+// The problems that have words of their own, and one for the rest.
+const (
+	// OtherProblem is one that has no words of its own.
+	OtherProblem     ProblemKind = "other"
+	FilamentEmpty    ProblemKind = "filament-empty"
+	FilamentSwitched ProblemKind = "filament-switched"
+	FilamentBroken   ProblemKind = "filament-broken"
+	FilamentStuck    ProblemKind = "filament-stuck"
+	CutterStuck      ProblemKind = "cutter-stuck"
+	TagUnread        ProblemKind = "tag-unread"
+	AMSUnreachable   ProblemKind = "ams-unreachable"
+	NozzleClogged    ProblemKind = "nozzle-clogged"
+	NozzleDirty      ProblemKind = "nozzle-dirty"
+	NozzleMissing    ProblemKind = "nozzle-missing"
+	NozzleDiffers    ProblemKind = "nozzle-differs"
+	HeatWrong        ProblemKind = "heat-wrong"
+	PlateMissing     ProblemKind = "plate-missing"
+	PlateDiffers     ProblemKind = "plate-differs"
+	BedOccupied      ProblemKind = "bed-occupied"
+	Blocked          ProblemKind = "blocked"
+	PrintLooksWrong  ProblemKind = "print-looks-wrong"
+	WastePiledUp     ProblemKind = "waste-piled-up"
+	CoverOff         ProblemKind = "cover-off"
+	DoorOpen         ProblemKind = "door-open"
+	FanSlow          ProblemKind = "fan-slow"
+	PowerLost        ProblemKind = "power-lost"
+	PausedByHand     ProblemKind = "paused-by-hand"
+	Canceled         ProblemKind = "canceled"
+	FileUnreadable   ProblemKind = "file-unreadable"
+	FileDiffers      ProblemKind = "file-differs"
+	CardMissing      ProblemKind = "card-missing"
+	CardFull         ProblemKind = "card-full"
+	CardBroken       ProblemKind = "card-broken"
+	NoInternet       ProblemKind = "no-internet"
+	NeedsRestart     ProblemKind = "needs-restart"
+)
+
+// ProblemKinds are all of them.
+var ProblemKinds = []ProblemKind{
+	OtherProblem,
+	FilamentEmpty,
+	FilamentSwitched,
+	FilamentBroken,
+	FilamentStuck,
+	CutterStuck,
+	TagUnread,
+	AMSUnreachable,
+	NozzleClogged,
+	NozzleDirty,
+	NozzleMissing,
+	NozzleDiffers,
+	HeatWrong,
+	PlateMissing,
+	PlateDiffers,
+	BedOccupied,
+	Blocked,
+	PrintLooksWrong,
+	WastePiledUp,
+	CoverOff,
+	DoorOpen,
+	FanSlow,
+	PowerLost,
+	PausedByHand,
+	Canceled,
+	FileUnreadable,
+	FileDiffers,
+	CardMissing,
+	CardFull,
+	CardBroken,
+	NoInternet,
+	NeedsRestart,
 }
 
 // Slot is a place for a roll of filament.
