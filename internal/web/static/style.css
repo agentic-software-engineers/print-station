@@ -225,6 +225,8 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 #skip-legend i { width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--soft); background: currentColor; }
 
 .actions button { flex: 1; }
+.problem { white-space: pre-line; }
+.facts .help { display: block; color: inherit; }
 :is(.facts, .slots) h3 { color: var(--soft); }
 .slots ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .slots li { display: flex; align-items: center; gap: 8px; }

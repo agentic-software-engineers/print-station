@@ -253,7 +253,7 @@ func (p *Printer) current() printer.Status {
 	s.Round = p.round
 	// The reports take a moment to show a new print.
 	if s.State.Free() && time.Since(p.started) < startTimeout {
-		return printer.Status{State: printer.Preparing, Nozzle: s.Nozzle, NozzleTarget: s.NozzleTarget, Bed: s.Bed, BedTarget: s.BedTarget, Errors: s.Errors}
+		return printer.Status{State: printer.Preparing, Nozzle: s.Nozzle, NozzleTarget: s.NozzleTarget, Bed: s.Bed, BedTarget: s.BedTarget, Errors: s.Errors, Problems: s.Problems}
 	}
 	return s
 }

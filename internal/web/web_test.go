@@ -417,6 +417,9 @@ func TestEveryLanguageHasEveryText(t *testing.T) {
 	for _, s := range []printer.State{printer.Offline, printer.Unknown, printer.Idle, printer.Preparing, printer.Printing, printer.Paused, printer.Finished, printer.Failed} {
 		used = append(used, "state."+string(s))
 	}
+	for _, kind := range printer.ProblemKinds {
+		used = append(used, "problem."+string(kind))
+	}
 	for _, key := range used {
 		if english[key] == "" {
 			t.Errorf("the text %q is missing in the languages", key)

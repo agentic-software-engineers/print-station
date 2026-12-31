@@ -67,6 +67,9 @@ func (r report) status(at time.Time) printer.Status {
 	s.Nozzle, s.NozzleTarget = value[float64](r, "nozzle_temper"), value[float64](r, "nozzle_target_temper")
 	s.Bed, s.BedTarget = value[float64](r, "bed_temper"), value[float64](r, "bed_target_temper")
 	s.Errors = r.errors()
+	for _, code := range s.Errors {
+		s.Problems = append(s.Problems, problem(code))
+	}
 	s.Slots = r.slots()
 	// The printer keeps the values of the last print. They only say something while there is one.
 	if s.State == printer.Idle || s.State == printer.Unknown {
@@ -111,6 +114,9 @@ func (r report) file() (name string, plate int) {
 	return name, plate
 }
 
+// healthPrefix stands before the codes of the health system of the printer.
+const healthPrefix = "HMS "
+
 // errors are the codes the way Bambu Lab writes them in its help pages.
 func (r report) errors() []string {
 	var codes []string
@@ -123,7 +129,7 @@ func (r report) errors() []string {
 	}](r, "hms")
 	if hints != nil {
 		for _, h := range *hints {
-			codes = append(codes, fmt.Sprintf("HMS %04X-%04X-%04X-%04X", h.Attr>>16, h.Attr&0xffff, h.Code>>16, h.Code&0xffff))
+			codes = append(codes, fmt.Sprintf(healthPrefix+"%04X-%04X-%04X-%04X", h.Attr>>16, h.Attr&0xffff, h.Code>>16, h.Code&0xffff))
 		}
 	}
 	return codes
