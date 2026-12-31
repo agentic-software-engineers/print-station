@@ -82,11 +82,12 @@ curl --cacert ~/.config/print-station/cert.pem -H "Authorization: Bearer $TOKEN"
 | `POST /api/printers/{id}/send` with `{"file":"ID"}` | nothing, the file of Print Station is on the printer and does not print |
 | `GET /api/printers/{id}/space` | the free bytes of the storage, if the printer tells |
 | `DELETE /api/printers/{id}/files?path=/dragon.gcode.3mf` | nothing, the file is gone from the printer |
+| `GET /api/prints` | the prints started from Print Station, the latest first |
 | `POST /api/printers/{id}/pause` | nothing, the print is paused |
 | `POST /api/printers/{id}/stop` | nothing, the print is over for good |
 | `GET /api/files` | every sliced file with its plates |
 | `POST /api/files?name=dragon.3mf` | the new file, whose content is the body of the request |
 | `DELETE /api/files/{id}` | nothing, the file is gone |
 | `GET /api/files/{id}/plates/{plate}/picture` | the picture of a plate, as a PNG |
-| `GET /api/files/{id}/plates/{plate}/filaments` | the filaments of a plate, with their material and color |
+| `GET /api/files/{id}/plates/{plate}/filaments` | the filaments of a plate, with their material, color and weight |
 | `GET /api/files/{id}/plates/{plate}/gcode` | the paths of a plate, as G-code |

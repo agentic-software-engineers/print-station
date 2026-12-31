@@ -91,6 +91,8 @@ type Fleet struct {
 	open map[string]*connection
 	// sending is held by every file on its way to a printer or into the library, and wholly by an update.
 	sending sync.RWMutex
+	// history is held while the list of the prints is read or written.
+	history sync.Mutex
 }
 
 // Open connects to every printer of the settings.

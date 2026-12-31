@@ -20,6 +20,7 @@ There is one token at a time, and the page shows it only once. A new one replace
 | `GET /api/printers` | every printer with its status |
 | `GET /api/printers/{id}` | one printer with its status |
 | `GET /api/printers/{id}/camera` | a picture of the camera, as a JPEG |
+| `GET /api/prints` | the prints started from Print Station, the latest first, each with the name of its `file` and of its `printer`, its `date` and its `filaments` |
 | `POST /api/printers/{id}/pause` | nothing, the print is paused |
 | `POST /api/printers/{id}/stop` | nothing, the print is over for good |
 
@@ -67,7 +68,7 @@ The `state` is one of `offline`, `unknown`, `idle`, `preparing`, `printing`, `pa
 | `POST /api/files?name=dragon.3mf` | the new file, whose content is the body of the request |
 | `DELETE /api/files/{id}` | nothing, the file is gone |
 | `GET /api/files/{id}/plates/{plate}/picture` | the picture of a plate, as a PNG |
-| `GET /api/files/{id}/plates/{plate}/filaments` | the filaments of a plate, with their material and color |
+| `GET /api/files/{id}/plates/{plate}/filaments` | the filaments of a plate, with their material, color and weight |
 | `GET /api/files/{id}/plates/{plate}/gcode` | the paths of a plate, as G-code |
 
 ## Errors

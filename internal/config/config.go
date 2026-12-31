@@ -86,6 +86,9 @@ func Open(home string) (*Store, error) {
 	return s, nil
 }
 
+// Folder is where the settings lie, and everything else Print Station keeps.
+func (s *Store) Folder() string { return filepath.Dir(s.path) }
+
 // Get is a copy of the settings.
 func (s *Store) Get() Config {
 	s.mu.RLock()

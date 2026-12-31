@@ -4,6 +4,7 @@ import { loadPicture, noPicture } from "./camera.js";
 import { $, ask, askTwice, attempt, confirmed, during, onSignedOut, say, show, translate, useTexts, wait } from "./core.js";
 import { drawFiles, loadFiles } from "./files.js";
 import { preferPrinter, usePrinters } from "./print.js";
+import { openPrints } from "./prints.js";
 import { openSkip } from "./skip.js";
 import { drawSlots } from "./slots.js";
 import { openStorage } from "./storage.js";
@@ -154,6 +155,7 @@ function drawPrinter(card, { id, name, status, skippable }) {
   $("figure", card).hidden = offline && Boolean(current);
   if (offline) noPicture($("figure", card), say("camera.none"));
   $(".stored", card).hidden = offline || !current;
+  $(".printed", card).hidden = !current;
   drawActions(card, id, status.state, skippable);
   $(".actions", card).hidden = !current || !$(".actions", card).children.length;
 }
@@ -249,6 +251,7 @@ function draw() {
       card.dataset.id = printer.id;
       place.append(card);
       $(".stored", card).addEventListener("click", () => openStorage(printer.id));
+      $(".printed", card).addEventListener("click", openPrints);
     }
     drawPrinter(card, printer);
   }

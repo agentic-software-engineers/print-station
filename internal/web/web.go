@@ -170,6 +170,7 @@ func (s *Server) Handler(embedders ...string) http.Handler {
 	handle("POST /api/printers/{id}/files", programs, s.fetch)
 	handle("POST /api/printers/{id}/send", programs, s.send)
 	handle("GET /api/printers/{id}/space", programs, s.space)
+	handle("GET /api/prints", programs, s.prints)
 	handle("DELETE /api/printers/{id}/files", programs, s.deleteStored)
 	handle("GET /api/printers/{id}/files/content", programs, s.download)
 	// Only people start or go on with a print, since someone has to look at the bed first.
@@ -466,6 +467,15 @@ func (s *Server) space(w http.ResponseWriter, r *http.Request) error {
 		answer["free"] = free
 	}
 	return reply(w, http.StatusOK, answer)
+}
+
+// prints lists what was printed from here.
+func (s *Server) prints(w http.ResponseWriter, _ *http.Request) error {
+	prints, err := s.fleet.History()
+	if err != nil {
+		return err
+	}
+	return reply(w, http.StatusOK, map[string]any{"prints": prints})
 }
 
 func (s *Server) act(action string) func(http.ResponseWriter, *http.Request) error {

@@ -192,8 +192,16 @@ func (f *Fleet) Print(ctx context.Context, id string, order Order, files *librar
 	if err != nil {
 		return err
 	}
+	used, _, err := files.Filaments(order.File, order.Plate)
+	if err != nil {
+		return err
+	}
 	p.pieces.begin(file, order.Plate, files)
-	return p.Start(ctx, printer.Job{Path: at, Name: file.Name, Plate: order.Plate, Slots: slots})
+	if err := p.Start(ctx, printer.Job{Path: at, Name: file.Name, Plate: order.Plate, Slots: slots}); err != nil {
+		return err
+	}
+	f.remember(id, file, used)
+	return nil
 }
 
 // Send copies a file to a printer without printing it. It replaces a file with the same name.

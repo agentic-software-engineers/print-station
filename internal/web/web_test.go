@@ -261,6 +261,7 @@ func TestOnlyAPersonStartsAPrint(t *testing.T) {
 	program.want("GET", "/api/printers/mini/files/content?path=/vase.3mf", "", 200, "no archive")
 	program.want("GET", "/api/printers/mini/files/content?path=/other.3mf", "", 404, "stored_missing")
 	program.want("GET", "/api/printers/mini/space", "", 200, `{"free":5000000}`)
+	program.want("GET", "/api/prints", "", 200, `{"prints":[]}`)
 	program.want("POST", "/api/printers/mini/send", job, 200, "")
 	program.want("GET", "/api/printers/mini", "", 200, `"state":"idle"`)
 	program.want("POST", "/api/printers/mini/print", job, 401, "sign_in")

@@ -118,6 +118,7 @@
           <ul></ul>
         </section>
         <button class="stored" data-text="stored"></button>
+        <button class="printed" data-text="prints"></button>
       </div>
     </article>
   </template>
@@ -172,6 +173,16 @@
       </div>
     </li>
   </template>
+
+  <dialog id="prints" aria-labelledby="prints-title">
+    <div class="line">
+      <h2 id="prints-title" data-text="prints"></h2>
+      <button id="close-prints" class="quiet" data-text="close"></button>
+    </div>
+    <p class="hint" role="status"></p>
+    <p class="error" role="alert" hidden></p>
+    <ul></ul>
+  </dialog>
 
   <dialog id="storage" aria-labelledby="storage-title">
     <div class="line">
