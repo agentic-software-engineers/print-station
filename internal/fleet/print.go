@@ -173,6 +173,10 @@ func (f *Fleet) Print(ctx context.Context, id string, order Order, files *librar
 	if err := f.free(p); err != nil {
 		return err
 	}
+	// This saves the copy. What counts is the look right before the start.
+	if f.heater(p) != "" {
+		return ErrHeating
+	}
 	// The print goes on when the page that started it closes.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), transferTimeout)
 	defer cancel()
@@ -195,6 +199,11 @@ func (f *Fleet) Print(ctx context.Context, id string, order Order, files *librar
 	used, _, err := files.Filaments(order.File, order.Plate)
 	if err != nil {
 		return err
+	}
+	f.heat.Lock()
+	defer f.heat.Unlock()
+	if f.heater(p) != "" {
+		return ErrHeating
 	}
 	p.pieces.begin(file, order.Plate, files)
 	if err := p.Start(ctx, printer.Job{Path: at, Name: file.Name, Plate: order.Plate, Slots: slots}); err != nil {

@@ -367,9 +367,28 @@ $("#add-cancel").addEventListener("click", () => {
 function openSettings() {
   drawList();
   show(settingsError);
+  // The box says nothing before its state is known.
+  $("#heat-one").disabled = true;
   $("#settings").showModal();
-  attempt(settingsError, loadToken);
+  attempt(settingsError, async () => {
+    await loadToken();
+    $("#heat-one").checked = (await ask("GET", "api/settings")).heatOne;
+    $("#heat-one").disabled = false;
+  });
 }
+$("#heat-one").addEventListener("change", ({ target }) => attempt(settingsError, async () => {
+  const wanted = target.checked;
+  target.disabled = true;
+  try {
+    await ask("PUT", "api/settings", { heatOne: wanted });
+  } catch (problem) {
+    target.checked = !wanted;
+    throw problem;
+  } finally {
+    target.disabled = false;
+  }
+  await loadPrinters();
+}));
 $("#open-settings").addEventListener("click", openSettings);
 $("#open-update").addEventListener("click", () => {
   openSettings();
