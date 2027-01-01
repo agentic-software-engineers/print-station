@@ -265,6 +265,7 @@ func TestOnlyAPersonStartsAPrint(t *testing.T) {
 	p.want("GET", "/api/settings", "", 200, `{"heatOne":false}`)
 	p.want("PUT", "/api/settings", `{"heatOne":true}`, 200, "")
 	p.want("GET", "/api/settings", "", 200, `{"heatOne":true}`)
+	program.want("POST", "/api/printers/mini/light", `{"on":true}`, 400, "printer_light")
 	program.want("GET", "/api/prints", "", 200, `{"prints":[]}`)
 	program.want("POST", "/api/printers/mini/send", job, 200, "")
 	program.want("GET", "/api/printers/mini", "", 200, `"state":"idle"`)

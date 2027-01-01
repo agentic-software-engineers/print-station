@@ -24,6 +24,9 @@ type Printer struct {
 	// Slots are its places for rolls.
 	Slots []printer.Slot
 
+	// Lamp is its light, and nil when it has none.
+	Lamp *bool
+
 	mu    sync.Mutex
 	state printer.State
 	files map[string]string
@@ -71,7 +74,7 @@ func (p *Printer) do(what string, state printer.State) error {
 func (p *Printer) Status() printer.Status {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return printer.Status{State: p.state, Skipped: p.skip, File: p.File, Job: p.Job, Round: p.round, Slots: p.Slots}
+	return printer.Status{State: p.state, Skipped: p.skip, File: p.File, Job: p.Job, Round: p.round, Slots: p.Slots, Light: p.Lamp}
 }
 
 // Picture has only the beginning of one.
@@ -165,6 +168,14 @@ func (p *Printer) Resume(context.Context) error { return p.do("resume", printer.
 
 // Stop ends the print.
 func (p *Printer) Stop(context.Context) error { return p.do("stop", printer.Failed) }
+
+// Light switches Lamp.
+func (p *Printer) Light(_ context.Context, on bool) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.did, p.Lamp = append(p.did, fmt.Sprint("light ", on)), &on
+	return nil
+}
 
 // Close remembers that it was called.
 func (p *Printer) Close() {

@@ -71,6 +71,7 @@ func (r report) status(at time.Time) printer.Status {
 		s.Problems = append(s.Problems, problem(code))
 	}
 	s.Slots = r.slots()
+	s.Light = r.light()
 	// The printer keeps the values of the last print. They only say something while there is one.
 	if s.State == printer.Idle || s.State == printer.Unknown {
 		return s
@@ -112,6 +113,21 @@ func (r report) file() (name string, plate int) {
 		name = ""
 	}
 	return name, plate
+}
+
+// light says whether the light is on, or nil when the printer tells of none.
+func (r report) light() *bool {
+	lights := value[[]struct{ Node, Mode string }](r, "lights_report")
+	if lights == nil {
+		return nil
+	}
+	for _, l := range *lights {
+		if l.Node == lamp {
+			on := l.Mode != "off"
+			return &on
+		}
+	}
+	return nil
 }
 
 // healthPrefix stands before the codes of the health system of the printer.

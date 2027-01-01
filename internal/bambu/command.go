@@ -93,8 +93,41 @@ func (p *Printer) Stop(ctx context.Context) error {
 	return nil
 }
 
-// command sends a command and waits for the answer of the printer to it.
+// lamp is what the printer calls the light for the camera.
+const lamp = "chamber_light"
+
+// Light turns the light on or off. Not every printer answers this command, but all of them report the light.
+func (p *Printer) Light(ctx context.Context, on bool) error {
+	mode := "off"
+	if on {
+		mode = "on"
+	}
+	err := p.request(ctx, "system", "ledctrl", map[string]any{
+		"led_node": lamp, "led_mode": mode,
+		// These are for a flashing light, but the printer wants them each time.
+		"led_on_time": 500, "led_off_time": 500, "loop_times": 1, "interval_time": 1000,
+	}, func() bool {
+		light := p.report.light()
+		return light != nil && *light == on
+	})
+	if err != nil {
+		return err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	// The answer may come before the report.
+	p.report["lights_report"] = json.RawMessage(`[{"node":"` + lamp + `","mode":"` + mode + `"}]`)
+	return nil
+}
+
+// command sends a command about the print and waits for the answer of the printer to it.
 func (p *Printer) command(ctx context.Context, name string, values map[string]any) error {
+	return p.request(ctx, "print", name, values, nil)
+}
+
+// request sends a command of a group and waits for the answer of the printer to it. If there is a way to see in the
+// report that the command is done, that counts as well. It is called with the lock.
+func (p *Printer) request(ctx context.Context, group, name string, values map[string]any, seen func() bool) error {
 	if !p.client.IsConnectionOpen() {
 		return printer.ErrUnreachable
 	}
@@ -118,17 +151,32 @@ func (p *Printer) command(ctx context.Context, name string, values map[string]an
 	}
 	maps.Copy(body, values)
 	body["command"], body["sequence_id"] = name, sequence
-	message, err := json.Marshal(map[string]any{"print": body})
+	message, err := json.Marshal(map[string]any{group: body})
 	if err != nil {
 		return err
 	}
 	// Sent at most once: a command that arrives late would come as a surprise.
 	p.client.Publish(p.topic("request"), 0, false, message)
-	select {
-	case got := <-said:
-		return got.err()
-	case <-ctx.Done():
-		return printer.ErrNoAnswer
+	var look <-chan time.Time
+	if seen != nil {
+		ticker := time.NewTicker(100 * time.Millisecond)
+		defer ticker.Stop()
+		look = ticker.C
+	}
+	for {
+		select {
+		case got := <-said:
+			return got.err()
+		case <-look:
+			p.mu.Lock()
+			done := seen()
+			p.mu.Unlock()
+			if done {
+				return nil
+			}
+		case <-ctx.Done():
+			return printer.ErrNoAnswer
+		}
 	}
 }
 
@@ -147,14 +195,22 @@ func (a answer) err() error {
 // answered hands an answer to the command that waits for it. The caller holds the lock.
 func (p *Printer) answered(message []byte) bool {
 	var said struct {
-		Print answer `json:"print"`
+		Print  answer `json:"print"`
+		System answer `json:"system"`
 	}
-	if json.Unmarshal(message, &said) != nil || said.Print.Result == "" {
+	if json.Unmarshal(message, &said) != nil {
 		return false
 	}
-	if waiting, ok := p.waiting[said.Print.Sequence]; ok {
-		delete(p.waiting, said.Print.Sequence)
-		waiting <- said.Print
+	got := said.Print
+	if got.Result == "" {
+		got = said.System
+	}
+	if got.Result == "" {
+		return false
+	}
+	if waiting, ok := p.waiting[got.Sequence]; ok {
+		delete(p.waiting, got.Sequence)
+		waiting <- got
 	}
 	return true
 }

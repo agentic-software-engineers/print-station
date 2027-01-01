@@ -342,6 +342,26 @@ func same(file library.File, s printer.Stored) bool {
 	return s.Size == file.Size && (title == file.Name || strings.TrimSuffix(word(title), "-"+file.ID) == storedName(file))
 }
 
+// ErrLight is the error of a light that is not there.
+var ErrLight = fault.New(fault.ErrInvalid, "printer_light", "this printer tells of no light")
+
+// Light turns the light of a printer on or off.
+func (f *Fleet) Light(ctx context.Context, id string, on bool) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), actionTimeout)
+	defer cancel()
+	p, err := f.get(id)
+	if err != nil {
+		return err
+	}
+	switch s := p.Status(); {
+	case s.State == printer.Offline:
+		return printer.ErrUnreachable
+	case s.Light == nil:
+		return ErrLight
+	}
+	return p.Light(ctx, on)
+}
+
 // Act pauses, resumes or stops the print of a printer.
 func (f *Fleet) Act(ctx context.Context, id, action string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), actionTimeout)
