@@ -17,6 +17,8 @@ type Printer struct {
 	Kind string
 	// Foreign says that its print was started elsewhere.
 	Foreign bool
+	// Warms says that a print begins with heating up.
+	Warms bool
 	// File and Job are what it says about its print.
 	File, Job string
 	// Slots are its places for rolls.
@@ -132,6 +134,9 @@ func (p *Printer) Start(_ context.Context, job printer.Job) error {
 	what := "start " + job.Path
 	if job.Slots != nil {
 		what += fmt.Sprint(" from ", job.Slots)
+	}
+	if p.Warms {
+		return p.do(what, printer.Preparing)
 	}
 	return p.do(what, printer.Printing)
 }

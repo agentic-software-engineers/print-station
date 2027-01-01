@@ -158,6 +158,8 @@ func (s *Server) Handler(embedders ...string) http.Handler {
 	handle("GET /api/update", people, s.newer)
 	handle("POST /api/update/check", people, s.checkUpdate)
 	handle("POST /api/update", people, s.update)
+	handle("GET /api/settings", people, s.settings)
+	handle("PUT /api/settings", people, s.changeSettings)
 	handle("GET /api/token", people, s.tokenState)
 	handle("POST /api/token", people, s.renewToken)
 	handle("DELETE /api/token", people, s.removeToken)
@@ -309,6 +311,19 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) error {
 func (s *Server) logout(w http.ResponseWriter, _ *http.Request) error {
 	signOut(w)
 	return done(w, nil)
+}
+
+// settings are the ones a person changes on the page, besides the printers and the token.
+func (s *Server) settings(w http.ResponseWriter, _ *http.Request) error {
+	return reply(w, http.StatusOK, map[string]any{"heatOne": s.store.Get().HeatOne})
+}
+
+func (s *Server) changeSettings(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ HeatOne bool }
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	return done(w, s.store.Update(func(c *config.Config) error { c.HeatOne = in.HeatOne; return nil }))
 }
 
 // tokenState says whether there is a token. The token itself is not known here.

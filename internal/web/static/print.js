@@ -51,11 +51,13 @@ export function offerPrint(file, plate) {
 
 function drawPrint() {
   const state = chosen()?.status.state;
+  const heater = chosen()?.waitsFor;
   const free = ["idle", "finished", "failed"].includes(state);
-  $("#print").disabled = !free || copying;
+  $("#print").disabled = !free || Boolean(heater) || copying;
   $("#send").disabled = !free || copying;
-  $("#print-not").hidden = free;
-  $("#print-not").textContent = say(["offline", "unknown", undefined].includes(state) ? "print.off" : "print.busy");
+  $("#print-not").hidden = free && !heater;
+  if (free && heater) $("#print-not").textContent = say("print.heating", { printer: heater });
+  else $("#print-not").textContent = say(["offline", "unknown", undefined].includes(state) ? "print.off" : "print.busy");
 }
 
 // drawRolls offers the slots of the printer that is asked about. Other rolls in it start the choice over.

@@ -261,6 +261,10 @@ func TestOnlyAPersonStartsAPrint(t *testing.T) {
 	program.want("GET", "/api/printers/mini/files/content?path=/vase.3mf", "", 200, "no archive")
 	program.want("GET", "/api/printers/mini/files/content?path=/other.3mf", "", 404, "stored_missing")
 	program.want("GET", "/api/printers/mini/space", "", 200, `{"free":5000000}`)
+	program.want("GET", "/api/settings", "", 401, "sign_in")
+	p.want("GET", "/api/settings", "", 200, `{"heatOne":false}`)
+	p.want("PUT", "/api/settings", `{"heatOne":true}`, 200, "")
+	p.want("GET", "/api/settings", "", 200, `{"heatOne":true}`)
 	program.want("GET", "/api/prints", "", 200, `{"prints":[]}`)
 	program.want("POST", "/api/printers/mini/send", job, 200, "")
 	program.want("GET", "/api/printers/mini", "", 200, `"state":"idle"`)
@@ -406,7 +410,7 @@ func TestEveryLanguageHasEveryText(t *testing.T) {
 	for _, m := range regexp.MustCompile(`say\("([^"]+)"`).FindAllStringSubmatch(string(script), -1) {
 		used = append(used, m[1])
 	}
-	for _, f := range []string{"web.go", "../fleet/fleet.go", "../fleet/print.go", "../fleet/skip.go", "../fleet/slots.go", "../printer/printer.go", "../library/library.go", "../update/update.go"} {
+	for _, f := range []string{"web.go", "../fleet/fleet.go", "../fleet/print.go", "../fleet/skip.go", "../fleet/slots.go", "../fleet/heat.go", "../printer/printer.go", "../library/library.go", "../update/update.go"} {
 		source, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)

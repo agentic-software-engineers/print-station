@@ -71,6 +71,9 @@ type View struct {
 	Status printer.Status `json:"status"`
 	// Skippable says whether a single piece of the print can be left out.
 	Skippable bool `json:"skippable,omitempty"`
+	// Heating says whether the printer heats up, and WaitsFor names another one that has to finish that first.
+	Heating  bool   `json:"heating,omitempty"`
+	WaitsFor string `json:"waitsFor,omitempty"`
 }
 
 // connection is an open connection to a printer. All entries that reach it the same way share it.
@@ -91,6 +94,8 @@ type Fleet struct {
 	open map[string]*connection
 	// sending is held by every file on its way to a printer or into the library, and wholly by an update.
 	sending sync.RWMutex
+	// heat is held from the look at the other printers until a print has started, so two do not start at once.
+	heat sync.Mutex
 	// history is held while the list of the prints is read or written.
 	history sync.Mutex
 }
@@ -171,10 +176,18 @@ func (f *Fleet) List() []View {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
 	views := []View{}
-	for _, p := range f.store.Get().Printers {
-		if open, ok := f.open[p.ID]; ok {
-			views = append(views, View{ID: p.ID, Name: p.Name, Status: open.Status(), Skippable: open.skippable()})
+	settings := f.store.Get()
+	for _, p := range settings.Printers {
+		open, ok := f.open[p.ID]
+		if !ok {
+			continue
 		}
+		status := open.Status()
+		view := View{ID: p.ID, Name: p.Name, Status: status, Skippable: open.skippable(), Heating: heating(status)}
+		if settings.HeatOne {
+			view.WaitsFor = f.heaterAmong(settings.Printers, open)
+		}
+		views = append(views, view)
 	}
 	return views
 }

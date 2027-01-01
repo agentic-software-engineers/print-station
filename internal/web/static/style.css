@@ -172,6 +172,8 @@ dialog li { display: flex; align-items: center; justify-content: space-between; 
 .select::after { content: ""; position: absolute; right: 13px; top: 50%; width: 6px; height: 6px; pointer-events: none; border: solid var(--soft); border-width: 0 1.5px 1.5px 0; transform: translateY(-70%) rotate(45deg); }
 .select select { appearance: none; max-width: 100%; min-height: 0; padding: 6px 32px 6px 12px; font-size: 15px; font-weight: 600; line-height: 1.4; background: var(--line); border: 0; border-radius: 10px; cursor: pointer; }
 #token { display: grid; gap: 8px; width: 100%; }
+.switch { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+.switch input { flex: none; width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: var(--accent); }
 #token input { font-family: ui-monospace, monospace; font-size: .85rem; }
 
 @media (max-width: 480px) {

@@ -28,6 +28,8 @@ type Config struct {
 	Key  string `json:"key,omitempty"`
 	// Embed are the pages that may show this one inside them, such as https://localhost:8183.
 	Embed []string `json:"embed,omitempty"`
+	// HeatOne lets only one printer heat up at a time, for a weak power line.
+	HeatOne bool `json:"heatOne,omitempty"`
 	// Password is the hash of the password of the web page, and empty before the setup.
 	Password string `json:"password"`
 	// Token is the hash of the token of the interface, and empty while there is none.
