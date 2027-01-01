@@ -1,5 +1,17 @@
 # Changelog
 
+## [2.5.0](https://github.com/agentic-software-engineers/print-station/compare/v2.4.0...v2.5.0) (2027-01-01)
+
+
+### Features
+
+* **web:** let printers heat up one after the other ([#42](https://github.com/agentic-software-engineers/print-station/issues/42)) (@Zomt3c) ([a79ca7e](https://github.com/agentic-software-engineers/print-station/commit/a79ca7e97c4c89d9349980a9387f54000c862257))
+
+
+### Bug Fixes
+
+* **deps:** update module golang.org/x/net to v0.65.0 ([#22](https://github.com/agentic-software-engineers/print-station/issues/22)) ([@ase-renovate](https://github.com/ase-renovate)[bot]) ([7b182b1](https://github.com/agentic-software-engineers/print-station/commit/7b182b128183889b26c2b50bbc0d91f2267a386b))
+
 ## [2.4.0](https://github.com/agentic-software-engineers/print-station/compare/v2.3.0...v2.4.0) (2026-12-31)
 
 
