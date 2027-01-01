@@ -154,6 +154,10 @@ function drawPrinter(card, { id, name, status, skippable }) {
   // The overview keeps the place of the picture, so the cards look alike.
   $("figure", card).hidden = offline && Boolean(current);
   if (offline) noPicture($("figure", card), say("camera.none"));
+  const light = $(".light", card);
+  light.hidden = offline || !current || status.light == null;
+  light.textContent = say(status.light ? "light.off" : "light.on");
+  light.dataset.on = Boolean(status.light);
   $(".stored", card).hidden = offline || !current;
   $(".printed", card).hidden = !current;
   drawActions(card, id, status.state, skippable);
@@ -225,6 +229,16 @@ function drawActions(card, id, state, skippable) {
   place.replaceChildren(...buttons);
 }
 
+// switchLight turns the light into the other state than the one the button shows.
+async function switchLight(button, card, id) {
+  button.disabled = true;
+  await attempt($(".failed", card), async () => {
+    await ask("POST", `api/printers/${encodeURIComponent(id)}/light`, { on: button.dataset.on !== "true" });
+    await loadPrinters();
+  });
+  button.disabled = false;
+}
+
 function draw() {
   choosePage();
   const inside = state.ready && state.signedIn;
@@ -251,6 +265,7 @@ function draw() {
       card.dataset.id = printer.id;
       place.append(card);
       $(".stored", card).addEventListener("click", () => openStorage(printer.id));
+      $(".light", card).addEventListener("click", ({ target }) => switchLight(target, card, printer.id));
       $(".printed", card).addEventListener("click", openPrints);
     }
     drawPrinter(card, printer);

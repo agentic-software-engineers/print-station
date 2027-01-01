@@ -183,6 +183,7 @@ func (s *Server) Handler(embedders ...string) http.Handler {
 	handle("POST /api/printers/{id}/skip", people, s.skip)
 	handle("POST /api/printers/{id}/pause", programs, s.act("pause"))
 	handle("POST /api/printers/{id}/stop", programs, s.act("stop"))
+	handle("POST /api/printers/{id}/light", programs, s.light)
 	handle("GET /api/files", programs, s.listFiles)
 	handle("POST /api/files", programs, s.addFile)
 	handle("DELETE /api/files/{id}", programs, s.removeFile)
@@ -497,6 +498,14 @@ func (s *Server) act(action string) func(http.ResponseWriter, *http.Request) err
 	return func(w http.ResponseWriter, r *http.Request) error {
 		return done(w, s.fleet.Act(r.Context(), r.PathValue("id"), action))
 	}
+}
+
+func (s *Server) light(w http.ResponseWriter, r *http.Request) error {
+	var in struct{ On bool }
+	if err := read(r, &in); err != nil {
+		return err
+	}
+	return done(w, s.fleet.Light(r.Context(), r.PathValue("id"), in.On))
 }
 
 func (s *Server) pieces(w http.ResponseWriter, r *http.Request) error {

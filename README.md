@@ -85,6 +85,7 @@ curl --cacert ~/.config/print-station/cert.pem -H "Authorization: Bearer $TOKEN"
 | `GET /api/prints` | the prints started from Print Station, the latest first |
 | `POST /api/printers/{id}/pause` | nothing, the print is paused |
 | `POST /api/printers/{id}/stop` | nothing, the print is over for good |
+| `POST /api/printers/{id}/light` with `{"on":true}` | nothing, the light is on, or off with `false` |
 | `GET /api/files` | every sliced file with its plates |
 | `POST /api/files?name=dragon.3mf` | the new file, whose content is the body of the request |
 | `DELETE /api/files/{id}` | nothing, the file is gone |

@@ -64,6 +64,8 @@ type Status struct {
 	Skipped []int `json:"skipped,omitempty"`
 	// Slots are the places for rolls that the printer changes between by itself.
 	Slots []Slot `json:"slots,omitempty"`
+	// Light says whether the light is on, and is nil when the printer tells of none.
+	Light *bool `json:"light,omitempty"`
 	// Errors are the codes of the maker for what is wrong right now.
 	Errors []string `json:"errors,omitempty"`
 	// Problems say what the errors mean, one for each and in the same order.
@@ -214,6 +216,8 @@ type Printer interface {
 	Resume(ctx context.Context) error
 	// Stop ends the print for good.
 	Stop(ctx context.Context) error
+	// Light turns the light on or off.
+	Light(ctx context.Context, on bool) error
 	// Close ends the connection.
 	Close()
 }

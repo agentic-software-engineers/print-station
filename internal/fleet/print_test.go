@@ -390,3 +390,23 @@ func TestNothingIsCopiedDuringAnUpdate(t *testing.T) {
 		t.Errorf("a copy during an update gives %v, want %v", err, ErrUpdate)
 	}
 }
+
+func TestTheLightIsSwitchedWhilePrinting(t *testing.T) {
+	p := printertest.New(map[string]string{})
+	f, _ := station(t, p)
+	if err := f.Light(t.Context(), "mini", true); !errors.Is(err, ErrLight) {
+		t.Errorf("Light = %v without a light, want %v", err, ErrLight)
+	}
+	p.Lamp = new(bool)
+	p.Set(printer.Printing)
+
+	err := f.Light(t.Context(), "mini", true)
+
+	if light := p.Status().Light; err != nil || !*light || p.Did() != "light true" {
+		t.Errorf("Light = %v and the printer did %q, want the light on", err, p.Did())
+	}
+	p.Set(printer.Offline)
+	if err := f.Light(t.Context(), "mini", false); !errors.Is(err, printer.ErrUnreachable) {
+		t.Errorf("Light = %v at a printer that is off, want %v", err, printer.ErrUnreachable)
+	}
+}

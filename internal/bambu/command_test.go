@@ -274,3 +274,42 @@ func TestTheFreeSpaceComesFromTheReportOrTheCard(t *testing.T) {
 		}
 	}
 }
+
+func TestTheLight(t *testing.T) {
+	for said, want := range map[string]error{
+		// Some printers answer, and others only report the light.
+		`{"system":{"sequence_id":"SEQUENCE","command":"ledctrl","result":"success"}}`:                          nil,
+		`{"print":{"lights_report":[{"node":"work_light","mode":"on"},{"node":"chamber_light","mode":"off"}]}}`: nil,
+		`{"system":{"sequence_id":"SEQUENCE","result":"failed","reason":"mqtt message verify failed"}}`:         printer.ErrDeveloper,
+	} {
+		fake := bambutest.Start(t, bambutest.Serial)
+		fake.Answer = said
+		p := connected(t, fake, "RUNNING")
+		if p.Status().Light != nil {
+			t.Error("a printer that tells of no light has one")
+		}
+		p.hear([]byte(`{"print":{"lights_report":[{"node":"chamber_light","mode":"on"}]}}`))
+
+		err := p.Light(t.Context(), false)
+
+		if light := p.Status().Light; !errors.Is(err, want) || light == nil || *light != (want != nil) {
+			t.Errorf("%s gives %v and the light %v, want %v", said, err, light, want)
+		}
+		if sent := fake.Requests()[1]; !strings.Contains(sent, `{"system":{`) || !strings.Contains(sent, `"led_mode":"off"`) || !strings.Contains(sent, `"led_node":"chamber_light"`) {
+			t.Errorf("the printer got %s, want the command for its light", sent)
+		}
+	}
+}
+
+func TestALightThatStaysAsItIsGivesAnError(t *testing.T) {
+	fake := bambutest.Start(t, bambutest.Serial)
+	fake.Answer = ""
+	p := connected(t, fake, "IDLE")
+	p.hear([]byte(`{"print":{"lights_report":[{"node":"chamber_light","mode":"on"}]}}`))
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+
+	if err := p.Light(ctx, false); !errors.Is(err, printer.ErrNoAnswer) || !*p.Status().Light {
+		t.Errorf("Light gives %v, want %v and the light as it was", err, printer.ErrNoAnswer)
+	}
+}
