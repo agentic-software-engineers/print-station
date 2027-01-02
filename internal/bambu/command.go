@@ -20,7 +20,7 @@ const (
 )
 
 // models are the names of the models inside sliced files, by the first letters of the serial number.
-var models = map[string]string{"030": "N1", "039": "N2S", "01S": "C11", "01P": "C12", "00M": "BL-P001", "00W": "BL-P002"}
+var models = map[string]string{"030": "N1", "039": "N2S", "26A": "N9", "01S": "C11", "01P": "C12", "00M": "BL-P001", "00W": "BL-P002"}
 
 // Model is the name of the model in sliced files, or empty when it is not known.
 func (p *Printer) Model() string {

@@ -61,7 +61,7 @@ To run it from the source instead, use `go run ./cmd/print-station serve`, also 
 
 | Company | Status |
 |---|---|
-| **Bambu Lab** | yes, tested with the A1 mini |
+| **Bambu Lab** | yes, works with the A1 mini and the A2L |
 
 ## Interface
 

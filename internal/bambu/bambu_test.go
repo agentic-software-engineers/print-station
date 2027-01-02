@@ -33,13 +33,16 @@ func until(t *testing.T, what string, happened func() bool) {
 }
 
 func TestFindReadsTheSerialNumberFromTheCertificate(t *testing.T) {
-	a := addressOf(bambutest.Start(t, bambutest.Serial))
-	a.Serial = ""
+	// The serial numbers of an A2L are longer.
+	for _, want := range []string{bambutest.Serial, "26A00TEST000000001"} {
+		a := addressOf(bambutest.Start(t, want))
+		a.Serial = ""
 
-	serial, err := Find(t.Context(), a)
+		serial, err := Find(t.Context(), a)
 
-	if err != nil || serial != bambutest.Serial {
-		t.Errorf("Find = %q and %v, want %q", serial, err, bambutest.Serial)
+		if err != nil || serial != want {
+			t.Errorf("Find = %q and %v, want %q", serial, err, want)
+		}
 	}
 }
 

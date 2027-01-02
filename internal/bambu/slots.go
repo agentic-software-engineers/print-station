@@ -16,6 +16,9 @@ const (
 	slotsPerUnit = 4
 	// usualUnits is how many units with four rolls there can be.
 	usualUnits = 4
+	// liteUnit is the number of the AMS Lite at an A2L. Its four slots count on from liteSlot.
+	liteUnit = 16
+	liteSlot = 24
 	// singleUnit is the number of the first unit with a single roll. Its slot has the same number.
 	singleUnit = 128
 	// lastUnit is the highest number of such a unit.
@@ -122,16 +125,20 @@ func (r report) slots() []printer.Slot {
 	for _, unit := range said.Units {
 		number, err := strconv.Atoi(unit.ID)
 		usual := number >= 0 && number < usualUnits
-		if err != nil || !usual && (number < singleUnit || number > lastUnit) || usual && unitsErr == nil && units>>number&1 == 0 {
+		lite, single := number == liteUnit, number >= singleUnit && number <= lastUnit
+		if err != nil || !usual && !lite && !single || usual && unitsErr == nil && units>>number&1 == 0 {
 			continue
 		}
 		several++
 		for _, tray := range unit.Trays {
 			place, err := strconv.Atoi(tray.ID)
-			if err != nil || place < 0 || place >= slotsPerUnit || !usual && place > 0 {
+			if err != nil || place < 0 || place >= slotsPerUnit || single && place > 0 {
 				continue
 			}
 			slot := printer.Slot{ID: number, Unit: several, Place: place + 1, Type: strings.TrimSpace(tray.Type), Empty: tray.Type == ""}
+			if lite {
+				slot.ID = liteSlot + place
+			}
 			if usual {
 				slot.ID = number*slotsPerUnit + place
 				if traysErr == nil {
