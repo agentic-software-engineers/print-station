@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.0](https://github.com/agentic-software-engineers/print-station/compare/v2.5.0...v2.6.0) (2027-01-02)
+
+
+### Features
+
+* **web:** turn the light of a printer on and off ([#44](https://github.com/agentic-software-engineers/print-station/issues/44)) (@Zomt3c) ([e9ac57c](https://github.com/agentic-software-engineers/print-station/commit/e9ac57c821395f2942e6aa55f806e0eb9d7dc6b0))
+
 ## [2.5.0](https://github.com/agentic-software-engineers/print-station/compare/v2.4.0...v2.5.0) (2027-01-01)
 
 
