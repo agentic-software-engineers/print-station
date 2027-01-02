@@ -9,6 +9,17 @@ import (
 	"github.com/agentic-software-engineers/print-station/internal/printer"
 )
 
+func TestTheAMSLiteOfAnA2LHasNumbersOfItsOwn(t *testing.T) {
+	p := &Printer{report: report{}}
+
+	p.hear([]byte(`{"print":{"gcode_state":"IDLE","ams":{"ams":[{"id":"16","tray":[{"id":"0"},{"id":"2","tray_type":"PLA","tray_color":"FF0000FF"}]}],"ams_exist_bits":"10000","tray_exist_bits":"4"}}}`))
+
+	want := []printer.Slot{{ID: 24, Place: 1, Empty: true}, {ID: 26, Place: 3, Type: "PLA", Color: "#ff0000"}}
+	if got := p.current().Slots; !slices.Equal(got, want) {
+		t.Errorf("the slots are %+v, want %+v", got, want)
+	}
+}
+
 func TestTheSlotsFollowTheReports(t *testing.T) {
 	p := &Printer{report: report{}}
 	for _, step := range []struct {

@@ -126,9 +126,10 @@ func refused(token mqtt.Token) bool {
 	return ok && (connect.ReturnCode() == 4 || connect.ReturnCode() == 5)
 }
 
-// plausible says whether a name has the form of a serial number: 15 capital letters and digits.
+// plausible says whether a name has the form of a serial number: capital letters and digits. The A1 mini has 15 of them,
+// and the A2L 18.
 func plausible(serial string) bool {
-	return len(serial) == 15 && strings.Trim(serial, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") == ""
+	return len(serial) >= 15 && len(serial) <= 20 && strings.Trim(serial, "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") == ""
 }
 
 func options(a Address) *mqtt.ClientOptions {
